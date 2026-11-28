@@ -1014,31 +1014,45 @@ func TestHandleCompactionError_CancelledShowsSoftMessage(t *testing.T) {
 	}
 }
 
-func TestInputMetaView_UnknownContextWindowShowsNA(t *testing.T) {
+func TestInputMetaView_UnknownContextWindowSkipsNA(t *testing.T) {
 	m := newTestModel()
 	m.width = 120
 	m.ctx = &replContext{
 		workingDir: "",
 		cfg: &config.ResolvedConfig{
-			Provider: "openai",
-			Model:    "unknown-model",
+			Provider: config.ProviderOpenAICompatible,
+			Model:    "custom-model",
 		},
 		registry: &providers.Registry{
 			Providers: []providers.Provider{
 				{
-					ID: "openai",
-					Models: []providers.Model{
-						{ID: "gpt-5.4", ContextWindow: 2000},
-					},
+					ID: config.ProviderOpenAICompatible,
 				},
 			},
 		},
 	}
 
 	m.refreshContextStatus()
-	meta := m.inputMetaView()
-	if !strings.Contains(meta, "N/A") {
-		t.Fatalf("expected N/A for unknown context window, got %q", meta)
+	statusLine := ansi.Strip(m.inputMetaStatusLine())
+	if strings.Contains(statusLine, "N/A") {
+		t.Fatalf("expected no N/A for unknown context window, got %q", statusLine)
+	}
+	if statusLine != "   build " {
+		t.Fatalf("expected only mode chip without stray separator, got %q", statusLine)
+	}
+
+	m.ctx.cfg.ThinkingEffort = "high"
+	m.contextStatus.AddUsage(&agentcore.TokenUsage{InputTokens: 1500, OutputTokens: 320})
+	statusLine = ansi.Strip(m.inputMetaStatusLine())
+	for _, want := range []string{"1.5k ↑ / 320 ↓", "build"} {
+		if !strings.Contains(statusLine, want) {
+			t.Fatalf("expected %q in status line, got %q", want, statusLine)
+		}
+	}
+	for _, unwanted := range []string{"N/A", "context:", "thinking:"} {
+		if strings.Contains(statusLine, unwanted) {
+			t.Fatalf("unexpected %q in status line: %q", unwanted, statusLine)
+		}
 	}
 }
 

@@ -528,6 +528,38 @@ func TestOpenAICompatibleClient_DeepSeek_ThinkingEffort(t *testing.T) {
 	}
 }
 
+func TestOpenAICompatibleClient_OpenAICompatibleProvider_IgnoresThinkingEffort(t *testing.T) {
+	client := &OpenAICompatibleClient{
+		provider:       providerconfig.Provider(config.ProviderOpenAICompatible),
+		model:          "custom-reasoning-model",
+		thinkingEffort: "high",
+	}
+
+	var capturedParams openai.ChatCompletionNewParams
+	client.streamImpl = func(ctx context.Context, params openai.ChatCompletionNewParams, opts ...option.RequestOption) chatStream {
+		capturedParams = params
+		return &fakeChatStream{
+			chunks: []openai.ChatCompletionChunk{makeContentChunk("hello")},
+		}
+	}
+
+	eventCh, err := client.StreamChat(context.Background(), []core.Message{
+		{Role: core.RoleUser, Content: "test"},
+	}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for range eventCh {
+	}
+
+	if capturedParams.ReasoningEffort != "" {
+		t.Fatalf("expected no reasoning_effort for openai-compatible, got %q", capturedParams.ReasoningEffort)
+	}
+	if extra := capturedParams.ExtraFields(); len(extra) != 0 {
+		t.Fatalf("expected no extra thinking fields for openai-compatible, got %v", extra)
+	}
+}
+
 func TestOpenAICompatibleClient_DeepSeek_ThinkingDisabled(t *testing.T) {
 	client := &OpenAICompatibleClient{
 		provider:       providerconfig.Provider(config.ProviderDeepSeek),

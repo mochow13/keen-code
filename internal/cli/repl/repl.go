@@ -1130,17 +1130,18 @@ func (m replModel) inputMetaStatusLine() string {
 		timerText = repltheme.LoadingTimerStyle.Render("⏱ " + m.loadingElapsedText())
 	}
 
-	parts := make([]string, 0, 3)
+	parts := make([]string, 0, 4)
 	if thinkingText != "" {
 		parts = append(parts, thinkingText)
 	}
-	parts = append(parts, contextText)
+	if contextText != "" {
+		parts = append(parts, contextText)
+	}
 	if timerText != "" {
 		parts = append(parts, timerText)
 	}
-	left := "  " + strings.Join(parts, repltheme.MetaLabelStyle.Render(" • "))
-	chip := renderMode(m.currentMode())
-	return left + repltheme.MetaLabelStyle.Render(" • ") + chip
+	parts = append(parts, renderMode(m.currentMode()))
+	return "  " + strings.Join(parts, repltheme.MetaLabelStyle.Render(" • "))
 }
 
 func (m *replModel) replayLoadedSession(loaded *session.LoadedSession) {

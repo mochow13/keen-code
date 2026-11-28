@@ -136,9 +136,16 @@ func formatCompactFloat(f float64) string {
 	return s
 }
 
+func formatTokenTotals(status contextStatus) string {
+	return formatCompactTokens(status.TotalInputTokens) + " ↑ / " + formatCompactTokens(status.TotalOutputTokens) + " ↓"
+}
+
 func renderContextStatus(status contextStatus) string {
 	if !status.KnownWindow || status.ContextWindow <= 0 {
-		return repltheme.ContextStatusUnknownStyle.Render("N/A")
+		if status.TotalInputTokens > 0 || status.TotalOutputTokens > 0 {
+			return repltheme.MetaLabelStyle.Render(formatTokenTotals(status))
+		}
+		return ""
 	}
 	if !status.KnownTokens {
 		return repltheme.MetaLabelStyle.Render("context:") + " " + repltheme.ContextStatusPercentStyle.Render("0.0%") + repltheme.MetaLabelStyle.Render(" • ") + repltheme.MetaLabelStyle.Render("0 ↑ / 0 ↓")
@@ -148,8 +155,7 @@ func renderContextStatus(status contextStatus) string {
 	result := repltheme.MetaLabelStyle.Render("context:") + " " + percent
 
 	if status.TotalInputTokens > 0 || status.TotalOutputTokens > 0 {
-		tokensText := formatCompactTokens(status.TotalInputTokens) + " ↑ / " + formatCompactTokens(status.TotalOutputTokens) + " ↓"
-		result += repltheme.MetaLabelStyle.Render(" • ") + repltheme.MetaLabelStyle.Render(tokensText)
+		result += repltheme.MetaLabelStyle.Render(" • ") + repltheme.MetaLabelStyle.Render(formatTokenTotals(status))
 	}
 
 	return result
