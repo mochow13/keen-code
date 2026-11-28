@@ -22,8 +22,19 @@ func TestUsagePercent(t *testing.T) {
 
 func TestRenderContextStatusUnknownWindow(t *testing.T) {
 	got := renderContextStatus(contextStatus{KnownWindow: false, KnownTokens: true, CurrentTokens: 42})
-	if !strings.Contains(got, "N/A") {
-		t.Fatalf("expected N/A for unknown window, got %q", got)
+	if got != "" {
+		t.Fatalf("expected empty status for unknown window without totals, got %q", got)
+	}
+
+	withTotals := ansi.Strip(renderContextStatus(contextStatus{
+		KnownWindow:       false,
+		KnownTokens:       true,
+		CurrentTokens:     42,
+		TotalInputTokens:  1234,
+		TotalOutputTokens: 567,
+	}))
+	if withTotals != "1.2k ↑ / 567 ↓" {
+		t.Fatalf("expected token totals for unknown window, got %q", withTotals)
 	}
 }
 
