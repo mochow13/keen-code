@@ -3,6 +3,7 @@
 
 from datetime import date, datetime
 import html
+import json
 import os
 import re
 import sys
@@ -22,6 +23,7 @@ BASE_CONFIG = {
     "use_directory_urls": False,
     "theme": {
         "name": "material",
+        "custom_dir": ".github/pages/overrides",
         "favicon": "assets/keen-code.png",
         "palette": [
             {
@@ -60,7 +62,7 @@ BASE_CONFIG = {
             "search.suggest",
             "content.code.copy",
         ],
-        "font": {"code": "Cascadia Code"},
+        "font": False,
     },
     "plugins": [
         "search",
@@ -382,11 +384,18 @@ def build_nav(base: str) -> list:
     return nav
 
 
+def keen_version() -> str:
+    package = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "npm", "package.json")
+    with open(package) as f:
+        return json.load(f)["version"]
+
+
 def main():
     base = sys.argv[1] if len(sys.argv) > 1 else "."
     config = dict(BASE_CONFIG)
     config["docs_dir"] = base
     config["nav"] = build_nav(base)
+    config["extra"] = {**config["extra"], "keen_version": keen_version()}
     print(yaml.dump(config, default_flow_style=False, sort_keys=False, allow_unicode=True))
 
 

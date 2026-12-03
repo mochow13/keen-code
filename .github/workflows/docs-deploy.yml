@@ -31,6 +31,9 @@ jobs:
           cp -r assets _docs/
           cp .github/pages/extra.css _docs/
           cp .github/pages/extra.js _docs/
+          cp .github/pages/home.css .github/pages/home.js _docs/
+          mkdir -p _docs/assets/fonts
+          for weight in Regular SemiBold Bold; do curl -fsSL -o "_docs/assets/fonts/MonaspaceArgonNF-$weight.woff2" "https://raw.githubusercontent.com/githubnext/monaspace/v1.400/fonts/Web%20Fonts/NerdFonts%20Web%20Fonts/Monaspace%20Argon/MonaspaceArgonNF-$weight.woff2"; done
 
       - name: Patch staged docs
         run: |

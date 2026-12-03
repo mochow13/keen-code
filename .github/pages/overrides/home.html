@@ -1,0 +1,106 @@
+{% extends "main.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ 'home.css' | url }}">
+{% endblock %}
+
+{% block tabs %}{% endblock %}
+{% block site_nav %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block hero %}
+{% set version = config.extra.keen_version %}
+<div class="kh" data-version="{{ version }}">
+  <nav class="nav" aria-label="Main">
+    <a class="logo" href="index.html" aria-label="Keen Code home">keen<i></i></a>
+    <div class="links"><a href="about.html">Docs</a><a href="blog/index.html">Blog</a></div>
+    <a class="btn" href="{{ config.repo_url }}">★ GitHub</a>
+  </nav>
+
+  <section class="band hero"><div class="wrap">
+    <h1>The coding agent that runs each task on the model you chose for it.</h1>
+    <p class="lede">Assign a model to simple, standard and complex work. Keen runs in your terminal, works with 11 providers, and switches to your model when a new task starts or the work gets harder.</p>
+    <div class="ctas"><a class="btn solid" href="#install">Get started</a><a class="more" href="TOUR.html">Take the tour →</a></div>
+  </div></section>
+
+  <section class="term-band"><div class="wrap">
+    <div class="term" aria-label="Replay of a sample Keen session">
+      <div class="bar"><b></b><b></b><b></b><span>keen — ~/shop-api</span><em>sample session</em></div>
+      <div class="repl">
+        <div class="vp" id="kh-vp"><div id="kh-vpin"></div></div>
+        <div class="status" id="kh-status"></div>
+        <div class="irule"></div>
+        <div class="inp" id="kh-inp"></div>
+        <div class="irule"></div>
+        <div class="meta"><div id="kh-m1"></div><div id="kh-m2"></div></div>
+      </div>
+    </div>
+  </div></section>
+
+  <section class="band install" id="install"><div class="wrap">
+    <h2>Install in one line.</h2>
+    <div class="pill"><code id="kh-curl">curl -fsSL https://raw.githubusercontent.com/mochow13/keen-code/main/scripts/install.sh | bash</code><button class="btn" type="button" data-copy="kh-curl">Copy</button></div>
+    <p class="alt">Or with npm</p>
+    <div class="pill small"><code id="kh-npm">npm install -g keen-code</code><button class="btn" type="button" data-copy="kh-npm">Copy</button></div>
+    <p class="then">Then run <span class="mono">keen</span> inside your project. <a class="more" href="about.html#install-keen-code">Setup guide →</a></p>
+  </div></section>
+
+  <section class="band" id="router"><div class="wrap split">
+    <div>
+      <h2>Stop spending flagship tokens on trivial questions.</h2>
+      <p class="lede">Use <span class="mono">/model router</span> to choose a model for simple, standard and complex work. Jev classifies each turn, and Keen switches to the model you set when a new task starts or the work moves up a tier.</p>
+      <a class="more" href="docs/jev-classifier.html">How the router works →</a>
+    </div>
+    <div>
+      <div class="incoming" id="kh-incoming"></div>
+      <div class="lanes" id="kh-lanes"></div>
+      <p class="note">Example setup. You pick the model for each tier.</p>
+    </div>
+  </div></section>
+
+  <section class="band" id="agents"><div class="wrap split">
+    <div class="fan" id="kh-fan">
+      <div class="node"><span class="p">▶</span> harden checkout before the release</div>
+      <div class="subs" id="kh-subs"></div>
+      <div class="node merge" id="kh-merge"><span class="ok">✓</span> Delegate → 4 tasks · 4 completed</div>
+    </div>
+    <div>
+      <h2>One prompt. Up to ten agents.</h2>
+      <p class="lede">Hand off bounded tasks with <span class="mono">delegate_task</span>. Subagents research, implement and review in parallel, each with its own context, and Keen merges what they report back.</p>
+      <a class="more" href="docs/multi-agent-orchestration.html">Multi-agent orchestration →</a>
+    </div>
+  </div></section>
+
+  <section class="band" id="features"><div class="wrap">
+    <h2>Everything else, built in.</h2>
+    <div class="bento">
+      <a class="bc" href="docs/skill-driven-mcp-impl.html"><h3>Skill-driven MCP</h3><p>Each MCP server becomes an mcp:&lt;server&gt; skill. Tool schemas load only when the agent needs them.</p><div class="chips"><span>mcp:github</span><span>mcp:linear</span><span>mcp:postgres</span></div></a>
+      <a class="bc" href="docs/permission-system.html"><h3>Permission guards</h3><p>Every file operation passes working-directory and sensitive-path checks. The agent asks before it acts.</p><div class="mini"><span class="secb">Permission Required</span>
+<span class="mutd">Tool:     </span><span class="dim">write_file</span>
+<span class="secb">▶ Allow</span></div></a>
+      <a class="bc" href="docs/turn-memory.html"><h3>Turn memory</h3><p>Compact summaries carry over between turns instead of raw tool traces, so context stays small.</p><div class="shrink"><span>raw tool trace</span><i></i><span>turn memory</span><i class="s"></i></div></a>
+      <a class="bc" href="docs/changes-panel.html"><h3>Changes panel</h3><p>See every file the agent touched, with its diff, right inside the REPL.</p><div class="mini"><span class="acc">●</span> internal/api/search.go       <span class="add">+8</span> <span class="del">−1</span>
+<span class="acc">●</span> internal/api/search_test.go  <span class="add">+7</span></div></a>
+      <a class="bc" href="docs/tools.html"><h3>Built-in tools</h3><p>Read, write, hash-anchored edits, glob, grep, bash and web fetch, plus todos and delegation.</p><div class="chips"><span>Read</span><span>Edit</span><span>Search</span><span>Run</span></div></a>
+      <a class="bc" href="docs/skills-system.html"><h3>Skills, memory and sessions</h3><p>Custom slash commands run specialised subagents. Memory persists across sessions, and /resume picks up where you left off.</p><div class="chips"><span>/review</span><span>/compact</span><span>/resume</span></div></a>
+    </div>
+  </div></section>
+
+  <section class="cta">
+    <h2>Install it. Give it a real task.</h2>
+    <div class="ctas"><a class="btn solid" href="#install">Get started</a><a class="btn" href="{{ config.repo_url }}">★ Star on GitHub</a></div>
+  </section>
+
+  <footer class="foot">
+    <span class="mono ver">✦ keen v{{ version }}</span>
+    <a href="about.html">Docs</a><a href="TOUR.html">Tour</a><a href="blog/index.html">Blog</a><a href="ROADMAP.html">Roadmap</a><a href="CONTRIBUTING.html">Contributing</a><a href="CHANGELOG.html">Changelog</a>
+    <span class="sp">MIT licensed</span>
+  </footer>
+</div>
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script src="{{ 'home.js' | url }}"></script>
+{% endblock %}
