@@ -101,6 +101,8 @@ Use `--model-config <file_path>` to select another model/provider configuration 
 }
 ```
 
+For `googleai`, set the optional provider-level `base_url` to use a custom Gemini-compatible endpoint. Leave it unset or empty to use Google’s default endpoint.
+
 `adversary_provider` and `adversary_model` are set via `/adversary model` and control which model is used for adversarial reviews. They are independent of `active_provider`/`active_model` and can point to any configured provider.
 
 ### Custom Headers
