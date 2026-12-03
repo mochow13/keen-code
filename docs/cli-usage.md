@@ -453,6 +453,8 @@ Slash-command autocomplete matches command prefixes case-insensitively. Command 
 
 ## Keyboard Shortcuts
 
+For the Git changes side panel and full-screen diff viewer, see [Changes Panel](changes-panel.md). It covers `Ctrl+G`, panel navigation, status symbols, and turn-based change markers.
+
 These shortcuts are available in the REPL:
 
 | Shortcut | Action |
