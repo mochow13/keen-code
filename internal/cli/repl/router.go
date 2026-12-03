@@ -175,10 +175,10 @@ func (m *replModel) showRouter() replModel {
 			description := "Standard tasks — everyday coding and debugging; classification fallback"
 			switch category {
 			case config.RouterCategorySimple:
-				style = style.Foreground(repltheme.SecondaryColor)
+				style = repltheme.RouterSimpleModelStyle
 				description = "Simple tasks — quick questions and small edits"
 			case config.RouterCategoryComplex:
-				style = style.Foreground(repltheme.AccentColor)
+				style = repltheme.RouterComplexModelStyle
 				description = "Complex tasks — deep reasoning and architectural changes"
 			}
 			m.output.AddEmptyLine()

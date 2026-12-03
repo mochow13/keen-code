@@ -58,11 +58,16 @@ func (m *replModel) handleLLMReasoningChunk(chunk string) (replModel, tea.Cmd) {
 	return *m, tea.Batch(m.afterStreamUpdate(), m.waitForAsyncEvent())
 }
 
+func (m *replModel) handleSubagentActivity(activity agentcore.ToolActivity) {
+	m.changes.ObserveActivity(activity)
+	m.stream.handler.HandleSubagentActivity(activity)
+}
+
 func (m *replModel) drainSubagentActivity() {
 	for m.subagentActivity != nil {
 		select {
 		case activity := <-m.subagentActivity:
-			m.stream.handler.HandleSubagentActivity(activity)
+			m.handleSubagentActivity(activity)
 		default:
 			return
 		}
@@ -351,6 +356,7 @@ func (m *replModel) handleToolStart(toolCall *agentcore.ToolCall) (replModel, te
 func (m *replModel) handleToolEnd(toolCall *agentcore.ToolCall) (replModel, tea.Cmd) {
 	m.flushStreamRender()
 	m.turn.RecordToolCall(toolCall, m.stream.handler.GetResponse())
+	m.changes.ObserveToolCall(toolCall)
 	if m.observeTodos(toolCall) {
 		m.adjustTextareaHeight()
 	}
@@ -651,6 +657,16 @@ func (m *replModel) handleKeyMsg(msg tea.Msg) (replModel, tea.Cmd) {
 		return m.handleAskUserKeyMsg(keyMsg)
 	}
 
+	if keyMsg.String() == keyCtrlG && m.changes.Enabled() {
+		return *m, m.applyChangesResult(m.changes.Cycle())
+	}
+
+	if m.changes.Focused() && m.changes.Visible() {
+		if result := m.changes.HandleKey(keyMsg); result.Handled {
+			return *m, m.applyChangesResult(result)
+		}
+	}
+
 	if keyMsg.String() == keyCtrlT && m.todoPanelVisible() {
 		m.toggleTodoPanel()
 		return *m, nil
@@ -669,7 +685,7 @@ func (m *replModel) handleKeyMsg(msg tea.Msg) (replModel, tea.Cmd) {
 		m.toggleMode()
 		return *m, nil
 	} else if keyMsg.String() == keyTab {
-		return *m, m.toggleInputFocus()
+		return *m, m.cycleFocus()
 	}
 
 	if !m.textarea.Focused() {

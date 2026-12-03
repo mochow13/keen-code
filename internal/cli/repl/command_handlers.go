@@ -1225,7 +1225,7 @@ func (m *replModel) handleClearCommand() replModel {
 	m.history.Reset()
 	m.adjustTextareaHeight()
 
-	newOutput := reploutput.NewOutputBuilder(m.width, m.ctx.workingDir)
+	newOutput := reploutput.NewOutputBuilder(m.outputWidth(), m.ctx.workingDir)
 	ctx, lastSession, tip := m.ctx, m.lastSession, randomTip()
 	newOutput.AddResponsive(func(width int) []string { return buildInitialScreenWithTip(ctx, lastSession, width, tip) })
 	if currentMode != agentcore.ModeBuild {
@@ -1277,7 +1277,7 @@ func (m *replModel) handleDecisionCommand() replModel {
 }
 
 func (m *replModel) helpWidth() int {
-	width := m.width
+	width := m.outputWidth()
 	if width <= 0 {
 		width = m.viewport.Width()
 	}

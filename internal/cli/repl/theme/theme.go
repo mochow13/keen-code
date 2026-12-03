@@ -236,6 +236,7 @@ func rebuildThemedStyles(onAccent, onError compat.AdaptiveColor) {
 	HelpCmdStyle = lipgloss.NewStyle().Foreground(SecondaryColor).Bold(true).Width(12)
 	InterruptedStyle = lipgloss.NewStyle().Foreground(PrimaryColor).Bold(true)
 	LoadingTextCodeStyle = lipgloss.NewStyle().Foreground(PrimaryLightColor).Bold(true)
+	LoadingSpinnerStyle = lipgloss.NewStyle().Foreground(PrimaryColor)
 	CompactionSuccessStyle = lipgloss.NewStyle().Foreground(SecondaryColor)
 	ToolNameStyle = PrimaryBoldStyle
 	BashCommandStyle = lipgloss.NewStyle().Foreground(SecondaryColor)
@@ -263,6 +264,9 @@ func rebuildThemedStyles(onAccent, onError compat.AdaptiveColor) {
 	InputRulePlanStyle = lipgloss.NewStyle().Foreground(SecondaryColor)
 	PromptPlanStyle = lipgloss.NewStyle().Bold(true).Foreground(SecondaryColor).MarginTop(2)
 	ModeBuildChipStyle = lipgloss.NewStyle().Background(PrimaryColor).Foreground(OnPrimaryColor).Bold(true).Padding(0, 1)
+	ChangesConflictStyle = lipgloss.NewStyle().Foreground(ErrorColor).Bold(true)
+	RouterSimpleModelStyle = lipgloss.NewStyle().Foreground(SecondaryColor).Bold(true)
+	RouterComplexModelStyle = lipgloss.NewStyle().Foreground(AccentColor).Bold(true)
 
 	DiffAddStyle = lipgloss.NewStyle().Foreground(DiffAddColor)
 	DiffRemoveStyle = lipgloss.NewStyle().Foreground(DiffRemoveColor)

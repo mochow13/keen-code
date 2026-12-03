@@ -39,7 +39,7 @@ func (m *replModel) todoPanelLines() []string {
 	if !m.todoPanelVisible() {
 		return nil
 	}
-	return renderTodoPanel(m.todos(), m.width, m.todoPanelCompact())
+	return renderTodoPanel(m.todos(), m.outputWidth(), m.todoPanelCompact())
 }
 
 func (m *replModel) todoPanelHeight() int {

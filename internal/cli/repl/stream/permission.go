@@ -140,7 +140,7 @@ func renderPermissionCard(seg *Segment, width int) []string {
 	}
 
 	if req.Preview != "" {
-		previewStyle := lipgloss.NewStyle().Foreground(repltheme.MutedColor)
+		previewStyle := repltheme.MutedStyle
 		previewLines := strings.Split(req.Preview, "\n")
 		total := len(previewLines)
 		truncated := total > permissionPreviewMaxLines
@@ -225,13 +225,13 @@ func renderPermissionResolved(req *replpermissions.Request) []string {
 	case replpermissions.StatusAllowedSession:
 		line = "  " + repltheme.HighlightStyle.Render("✓ Permission granted for "+req.ToolName+" (this session)")
 	case replpermissions.StatusDenied:
-		line = "  " + lipgloss.NewStyle().Foreground(repltheme.MutedColor).Render("✗ Permission denied for "+req.ToolName)
+		line = "  " + repltheme.MutedStyle.Render("✗ Permission denied for "+req.ToolName)
 	case replpermissions.StatusRedirected:
-		line = "  " + lipgloss.NewStyle().Foreground(repltheme.MutedColor).Render("↩ Redirected for "+req.ToolName)
+		line = "  " + repltheme.MutedStyle.Render("↩ Redirected for "+req.ToolName)
 	case replpermissions.StatusAutoAllowedSession:
 		line = "  " + repltheme.HighlightStyle.Render("✓ Auto-approved for "+req.ToolName+" (session)")
 	default:
-		line = "  " + lipgloss.NewStyle().Foreground(repltheme.MutedColor).Render("✗ Permission cancelled for "+req.ToolName)
+		line = "  " + repltheme.MutedStyle.Render("✗ Permission cancelled for "+req.ToolName)
 	}
 	return []string{line}
 }

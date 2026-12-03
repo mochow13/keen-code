@@ -235,7 +235,7 @@ func (m *replModel) handleMCPStartupStatus(msg mcpStartupStatusMsg) {
 }
 
 func (m *replModel) messageWidth() int {
-	width := m.width
+	width := m.outputWidth()
 	if width <= 0 && m.viewport.Width() > 0 {
 		width = m.viewport.Width()
 	}
@@ -702,6 +702,7 @@ func (m replModel) isAtBottomOfInput() bool {
 }
 
 func (m *replModel) focusInput() tea.Cmd {
+	m.changes.Blur()
 	m.suggestion.Hide()
 	return m.textarea.Focus()
 }
@@ -709,14 +710,6 @@ func (m *replModel) focusInput() tea.Cmd {
 func (m *replModel) blurInput() {
 	m.suggestion.Hide()
 	m.textarea.Blur()
-}
-
-func (m *replModel) toggleInputFocus() tea.Cmd {
-	if m.textarea.Focused() {
-		m.blurInput()
-		return nil
-	}
-	return m.focusInput()
 }
 
 func (m *replModel) handleViewportFocusKeyMsg(msg tea.KeyPressMsg) bool {
@@ -951,13 +944,8 @@ func (m *replModel) applyWindowSize(msg tea.WindowSizeMsg) {
 	m.width = msg.Width
 	m.height = msg.Height
 	m.textarea.SetWidth(msg.Width - inputPromptWidth)
-	if m.mdRenderer != nil {
-		m.mdRenderer.UpdateWidth(msg.Width)
-	}
-	if m.output != nil {
-		m.output.SetWidth(msg.Width)
-	}
-	m.viewport.SetWidth(msg.Width)
+	m.changes.SetSize(msg.Width, m.viewport.Height())
+	m.applyOutputWidth()
 	m.viewport.SetHeight(msg.Height - m.textarea.Height() - viewportChromeHeight - m.spinnerHeight() - m.notificationHeight() - m.suggestion.Height() - m.queuedHeight() - m.todoPanelHeight())
 
 	if !m.initialScreenDone && msg.Width > 0 {
