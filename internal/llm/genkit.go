@@ -62,10 +62,6 @@ func NewGenkitClient(cfg *providerconfig.ClientConfig) (*GenkitClient, error) {
 		return nil, fmt.Errorf("failed to initialize genkit")
 	}
 
-	var baseURL string
-	if cfg.Provider == config.ProviderOpenCodeGo {
-		baseURL = cfg.BaseURL
-	}
 	return &GenkitClient{
 		g:                       g,
 		provider:                cfg.Provider,
@@ -75,7 +71,7 @@ func NewGenkitClient(cfg *providerconfig.ClientConfig) (*GenkitClient, error) {
 		contextWindowTokenCount: cfg.ContextWindowTokens,
 		streamImpl:              genkit.GenerateStream,
 		headers:                 cfg.Headers,
-		baseURL:                 baseURL,
+		baseURL:                 cfg.BaseURL,
 	}, nil
 }
 

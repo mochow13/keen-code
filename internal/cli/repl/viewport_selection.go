@@ -370,6 +370,7 @@ func (m *replModel) handleSelectionMouseDown(msg tea.MouseClickMsg) (bool, tea.C
 	}
 
 	m.blurInput()
+	m.changes.Blur()
 	clickCount := m.selection.registerClick(mouse.X, mouse.Y)
 	switch clickCount {
 	case 2:
@@ -418,6 +419,10 @@ func (m *replModel) handleSelectionMouseUp() (bool, tea.Cmd) {
 }
 
 func (m *replModel) handleMouseDown(msg tea.MouseClickMsg) (bool, tea.Cmd) {
+	if mouse := msg.Mouse(); msg.Button == tea.MouseLeft && m.changes.Contains(mouse.X, mouse.Y) {
+		m.selection.clear()
+		return true, m.applyChangesResult(m.changes.Click(mouse.X, mouse.Y))
+	}
 	if handled, cmd := m.handleInputSelectionMouseDown(msg); handled {
 		return true, cmd
 	}

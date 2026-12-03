@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 	replcommands "github.com/mochow13/keen-code/internal/cli/repl/commands"
 	repltheme "github.com/mochow13/keen-code/internal/cli/repl/theme"
 	replwidgets "github.com/mochow13/keen-code/internal/cli/repl/widgets"
@@ -39,9 +38,9 @@ func (m *replModel) applyTheme(name string) bool {
 }
 
 func (m *replModel) syncSpinnerStyles() {
-	m.loading.spinner.Style = lipgloss.NewStyle().Foreground(repltheme.PrimaryColor)
-	m.btw.spinner.Style = lipgloss.NewStyle().Foreground(repltheme.AccentColor)
-	m.adversary.spinner.Style = lipgloss.NewStyle().Foreground(repltheme.SecondaryColor)
+	m.loading.spinner.Style = repltheme.LoadingSpinnerStyle
+	m.btw.spinner.Style = repltheme.AccentStyle
+	m.adversary.spinner.Style = repltheme.HighlightStyle
 }
 
 func (m *replModel) addThemeSelectedLine(t repltheme.Theme) {

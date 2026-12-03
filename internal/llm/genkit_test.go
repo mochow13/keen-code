@@ -19,6 +19,22 @@ import (
 	"google.golang.org/genai"
 )
 
+func TestNewGenkitClient_GoogleAIBaseURL(t *testing.T) {
+	const baseURL = "https://gemini-proxy.example.com/"
+
+	client, err := NewGenkitClient(&providerconfig.ClientConfig{
+		Provider: providerconfig.Provider(config.ProviderGoogleAI),
+		APIKey:   "test-api-key",
+		Model:    "gemini-3-pro-preview",
+		BaseURL:  baseURL,
+	})
+	if err != nil {
+		t.Fatalf("NewGenkitClient failed: %v", err)
+	}
+	if client.baseURL != baseURL {
+		t.Fatalf("expected base URL %q, got %q", baseURL, client.baseURL)
+	}
+}
 func TestGenkitClient_StreamChat_Success(t *testing.T) {
 	client := &GenkitClient{
 		g:        &genkit.Genkit{},

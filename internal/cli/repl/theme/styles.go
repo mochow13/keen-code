@@ -168,6 +168,7 @@ var (
 	LoadingTextShimmerStyle     = lipgloss.NewStyle().Foreground(LoadingShimmerColor).Bold(true)
 	LoadingTextShimmerMid       = lipgloss.NewStyle().Foreground(LoadingShimmerMidColor)
 	LoadingTimerStyle           = lipgloss.NewStyle().Foreground(TextDimColor).Faint(true)
+	LoadingSpinnerStyle         = lipgloss.NewStyle().Foreground(PrimaryColor)
 	CompactionSuccessStyle      = lipgloss.NewStyle().Foreground(SecondaryColor)
 	CompactionErrorStyle        = lipgloss.NewStyle().Foreground(ErrorColor)
 	CompactionCancelledStyle    = lipgloss.NewStyle().Foreground(TextDimColor)
@@ -188,6 +189,16 @@ var (
 	DiffContextStyle    = lipgloss.NewStyle().Foreground(DiffContextColor)
 	DiffLineNumStyle    = lipgloss.NewStyle().Foreground(TextDimColor)
 	RuleStyle           = lipgloss.NewStyle().Foreground(RuleColor)
+
+	ChangesHeaderStyle       = lipgloss.NewStyle().Foreground(TextSecondaryColor).Bold(true)
+	ChangesPathStyle         = lipgloss.NewStyle().Foreground(TextSecondaryColor)
+	ChangesSelectedPathStyle = lipgloss.NewStyle().Foreground(TextSecondaryColor).Bold(true)
+	ChangesTitleStyle        = lipgloss.NewStyle().Foreground(TextPrimaryColor).Bold(true)
+	ChangesHelpDescStyle     = lipgloss.NewStyle().Foreground(TextSecondaryColor)
+	ChangesConflictStyle     = lipgloss.NewStyle().Foreground(ErrorColor).Bold(true)
+
+	RouterSimpleModelStyle  = lipgloss.NewStyle().Foreground(SecondaryColor).Bold(true)
+	RouterComplexModelStyle = lipgloss.NewStyle().Foreground(AccentColor).Bold(true)
 
 	ModelChipStyle                  = lipgloss.NewStyle().Background(PrimaryColor).Foreground(WhiteColor).Bold(true).Padding(0, 1)
 	ModelSelectionCursorStyle       = SuggestionSelectedStyle

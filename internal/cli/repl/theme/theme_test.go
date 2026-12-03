@@ -59,6 +59,32 @@ func TestApplyThemeChangesPrimaryAndSecondary(t *testing.T) {
 	}
 }
 
+func TestApplyThemeUpdatesCentralizedStyles(t *testing.T) {
+	prev := CurrentThemeName
+	t.Cleanup(func() { ApplyTheme(prev) })
+
+	for _, theme := range Themes {
+		ApplyTheme(theme.Name)
+		for _, test := range []struct {
+			name  string
+			style lipgloss.Style
+			want  compat.AdaptiveColor
+		}{
+			{"loading spinner", LoadingSpinnerStyle, theme.Primary},
+			{"accent", AccentStyle, theme.Accent},
+			{"highlight", HighlightStyle, theme.Secondary},
+			{"tip code", TipCodeStyle, theme.PrimaryLight},
+			{"changes conflict", ChangesConflictStyle, theme.Error},
+			{"simple router model", RouterSimpleModelStyle, theme.Secondary},
+			{"complex router model", RouterComplexModelStyle, theme.Accent},
+		} {
+			if !reflect.DeepEqual(test.style.GetForeground(), test.want) {
+				t.Errorf("%s %s foreground does not match theme", theme.Name, test.name)
+			}
+		}
+	}
+}
+
 func TestApplyThemePlanFollowsSecondary(t *testing.T) {
 	prev := CurrentThemeName
 	t.Cleanup(func() { ApplyTheme(prev) })

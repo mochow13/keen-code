@@ -227,5 +227,5 @@ func (m replModel) inputSelectionLocalPosition(x, y int) (int, int) {
 }
 
 func (m replModel) inputAreaTop() int {
-	return m.viewport.Height() + m.spinnerHeight() + m.notificationHeight() + m.todoPanelHeight() + m.queuedHeight()
+	return m.viewport.Height() + m.statusRowsHeight()
 }

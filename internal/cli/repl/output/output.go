@@ -120,10 +120,9 @@ func (ob *OutputBuilder) AddUserInput(input string, promptStyle lipgloss.Style) 
 		wrapWidth = 1
 	}
 
-	bg := repltheme.UserInputBlockBackground
-	wrapStyle := lipgloss.NewStyle().Width(wrapWidth).Background(bg)
-	indentStyle := lipgloss.NewStyle().Background(bg)
-	prompt := promptStyle.UnsetMarginTop().Background(bg).Render(" ▶ ")
+	indentStyle := lipgloss.NewStyle().Background(repltheme.UserInputBlockBackground)
+	wrapStyle := indentStyle.Width(wrapWidth)
+	prompt := promptStyle.UnsetMarginTop().Background(repltheme.UserInputBlockBackground).Render(" ▶ ")
 
 	bodyLines := make([]string, 0, len(inputLines))
 	for i, inputLine := range inputLines {

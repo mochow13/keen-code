@@ -18,6 +18,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	replaskuser "github.com/mochow13/keen-code/internal/cli/repl/askuser"
+	"github.com/mochow13/keen-code/internal/cli/repl/changes"
 	replcommands "github.com/mochow13/keen-code/internal/cli/repl/commands"
 	replfilesearch "github.com/mochow13/keen-code/internal/cli/repl/filesearch"
 	replhistory "github.com/mochow13/keen-code/internal/cli/repl/history"
@@ -112,6 +113,7 @@ type replModel struct {
 	turnUsage           turnUsage
 	taskHint            taskHintState
 	todoPanel           todoPanelState
+	changes             changes.Panel
 }
 
 type toolHistoryMode uint8
@@ -231,15 +233,15 @@ func initialModel(ctx *replContext, lifecycleCtx context.Context, agentCore agen
 
 	s := spinner.New()
 	s.Spinner = spinner.Pulse
-	s.Style = lipgloss.NewStyle().Foreground(repltheme.PrimaryColor)
+	s.Style = repltheme.LoadingSpinnerStyle
 
 	bs := spinner.New()
 	bs.Spinner = spinner.MiniDot
-	bs.Style = lipgloss.NewStyle().Foreground(repltheme.AccentColor)
+	bs.Style = repltheme.AccentStyle
 
 	as := spinner.New()
 	as.Spinner = spinner.MiniDot
-	as.Style = lipgloss.NewStyle().Foreground(repltheme.SecondaryColor)
+	as.Style = repltheme.HighlightStyle
 
 	projectPerms, projectPermsErr := config.LoadProjectPermissions(ctx.workingDir)
 	if projectPermsErr != nil {
@@ -313,6 +315,7 @@ func initialModel(ctx *replContext, lifecycleCtx context.Context, agentCore agen
 		projectPermsErr:  projectPermsErr,
 		subagentActivity: subagentActivity,
 		subagentUsage:    subagentUsage,
+		changes:          changes.New(ctx.workingDir),
 	}
 	if ctx.globalCfg != nil && ctx.globalCfg.ShowThinking != nil {
 		model.showThinking = *ctx.globalCfg.ShowThinking
@@ -349,9 +352,8 @@ func initialModel(ctx *replContext, lifecycleCtx context.Context, agentCore agen
 	model.refreshContextStatus()
 
 	if needsSetup && !model.routerEnabled() {
-		welcomeStyle := lipgloss.NewStyle().Foreground(repltheme.PrimaryColor).Bold(true)
 		model.output.AddEmptyLine()
-		model.output.AddStyledLine(welcomeStyle.Render("👋 Welcome to Keen!"), lipgloss.NewStyle())
+		model.output.AddStyledLine(repltheme.PrimaryBoldStyle.Render("👋 Welcome to Keen!"), lipgloss.NewStyle())
 		model.output.AddEmptyLine()
 		model.output.AddEmptyLine()
 		model = model.startModelSelection()
@@ -363,7 +365,7 @@ func initialModel(ctx *replContext, lifecycleCtx context.Context, agentCore agen
 }
 
 func (m replModel) Init() tea.Cmd {
-	return tea.Batch(textarea.Blink, checkForUpdate(m.ctx.version), waitForMCPStartup(m.ctx.mcp))
+	return tea.Batch(textarea.Blink, checkForUpdate(m.ctx.version), waitForMCPStartup(m.ctx.mcp), m.changes.OpenCmd())
 }
 
 func (m *replModel) handleEnterKey() (replModel, tea.Cmd) {
@@ -562,7 +564,7 @@ func (m *replModel) updateViewportContent() {
 		return
 	}
 
-	contentWidth := m.width
+	contentWidth := m.outputWidth()
 	if contentWidth <= 0 {
 		contentWidth = m.viewport.Width()
 	}
@@ -647,7 +649,13 @@ func (m replModel) waitForAsyncEvent() tea.Cmd {
 }
 
 func (m replModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if m.changes.Update(msg) {
+		return &m, m.afterChangesUpdate()
+	}
 	updatedModel, cmd := m.updateNormalMode(msg)
+	if changesCmd := updatedModel.afterChangesUpdate(); changesCmd != nil {
+		cmd = tea.Batch(cmd, changesCmd)
+	}
 	return &updatedModel, cmd
 }
 
@@ -739,7 +747,7 @@ func (m replModel) updateNormalMode(msg tea.Msg) (replModel, tea.Cmd) {
 	case clipboardCopyMsg:
 		return m.handleClipboardCopyMsg(msg)
 	case subagentActivityMsg:
-		m.stream.handler.HandleSubagentActivity(msg.activity)
+		m.handleSubagentActivity(msg.activity)
 		m.updateViewportContent()
 		m.scrollToBottomIfFollowing()
 		return m, m.waitForAsyncEvent()
@@ -820,6 +828,15 @@ func (m replModel) updateNormalMode(msg tea.Msg) (replModel, tea.Cmd) {
 		}
 
 	case tea.MouseWheelMsg:
+		if mouse := msg.Mouse(); m.changes.Contains(mouse.X, mouse.Y) {
+			switch msg.Button {
+			case tea.MouseWheelUp:
+				m.changes.Wheel(mouse.X, mouse.Y, -3)
+			case tea.MouseWheelDown:
+				m.changes.Wheel(mouse.X, mouse.Y, 3)
+			}
+			return m, nil
+		}
 		switch msg.Button {
 		case tea.MouseWheelUp:
 			m.viewport.ScrollUp(3)
@@ -855,8 +872,7 @@ func (m replModel) consumeModelSelectionResult(msg tea.Msg) (replModel, tea.Cmd,
 	}
 
 	if replwidgets.IsCancel(msg) {
-		cancelStyle := lipgloss.NewStyle().Foreground(repltheme.MutedColor)
-		m.output.AddStyledLine("  Model selection cancelled", cancelStyle)
+		m.output.AddStyledLine("  Model selection cancelled", repltheme.MutedStyle)
 		m.output.AddEmptyLine()
 		m.modelSelection = nil
 		m.updateViewportContent()
@@ -884,8 +900,7 @@ func (m replModel) consumeAdversaryModelSelectionResult(msg tea.Msg) (replModel,
 	}
 
 	if replwidgets.IsCancel(msg) {
-		cancelStyle := lipgloss.NewStyle().Foreground(repltheme.MutedColor)
-		m.output.AddStyledLine("  Adversary model selection cancelled", cancelStyle)
+		m.output.AddStyledLine("  Adversary model selection cancelled", repltheme.MutedStyle)
 		m.output.AddEmptyLine()
 		m.adversary.modelSelection = nil
 		m.updateViewportContent()
@@ -912,8 +927,7 @@ func (m replModel) consumeDecisionModelSelectionResult(msg tea.Msg) (replModel, 
 	}
 
 	if replwidgets.IsCancel(msg) {
-		cancelStyle := lipgloss.NewStyle().Foreground(repltheme.MutedColor)
-		m.output.AddStyledLine("  Decision model selection cancelled", cancelStyle)
+		m.output.AddStyledLine("  Decision model selection cancelled", repltheme.MutedStyle)
 		m.output.AddEmptyLine()
 		m.decision.modelSelection = nil
 		m.updateViewportContent()
@@ -963,40 +977,27 @@ func (m replModel) View() tea.View {
 	var content string
 
 	if m.quitting {
-		content = lipgloss.NewStyle().Foreground(repltheme.MutedColor).Render("\n  Goodbye!\n")
+		content = repltheme.MutedStyle.Render("\n  Goodbye!\n")
 	} else {
 		var view strings.Builder
 
 		viewportView := m.selection.render(m.viewport.View(), m.viewport.Width(), m.viewport.Height(), m.viewport.YOffset())
+		statusRows := m.renderStatusRows()
+		switch {
+		case m.changes.FullVisible():
+			viewportView = m.changes.View()
+		case m.changes.SplitVisible():
+			// Status rows sit in the conversation column so the panel keeps its full height.
+			left := changes.PadBlock(viewportView, m.viewport.Width(), m.viewport.Height())
+			if statusRows != "" {
+				left += "\n" + changes.PadBlock(strings.TrimSuffix(statusRows, "\n"), m.viewport.Width(), m.statusRowsHeight())
+				statusRows = ""
+			}
+			viewportView = lipgloss.JoinHorizontal(lipgloss.Top, left, m.changes.Separator(), m.changes.View())
+		}
 		view.WriteString(viewportView)
 		view.WriteString("\n")
-
-		if m.loading.showSpinner {
-			elapsed := time.Duration(0)
-			if !m.loading.startedAt.IsZero() {
-				elapsed = time.Since(m.loading.startedAt)
-			}
-			spinnerText := " " + m.loading.spinner.View() + " " + renderLoadingText(m.loading.text, elapsed)
-			if m.notification.text != "" {
-				spinnerText += "  " + repltheme.AccentStyle.Render(m.notification.text)
-			}
-			view.WriteString("\n")
-			view.WriteString(ansi.Truncate(spinnerText, max(m.width, 1), "…"))
-			view.WriteString("\n")
-		} else if m.notification.text != "" {
-			view.WriteString("\n")
-			view.WriteString("  ")
-			view.WriteString(ansi.Truncate(repltheme.AccentStyle.Render(m.notification.text), max(1, m.width-2), "…"))
-			view.WriteString("\n")
-		}
-
-		if todoView := m.renderTodoPanelView(); todoView != "" {
-			view.WriteString(todoView)
-		}
-
-		if queuedView := m.renderQueuedInputs(); queuedView != "" {
-			view.WriteString(queuedView)
-		}
+		view.WriteString(statusRows)
 
 		inputValue := m.textarea.Value()
 		shellMode := strings.HasPrefix(inputValue, "!")
@@ -1030,6 +1031,7 @@ func (m replModel) View() tea.View {
 	v := tea.NewView(content)
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
+	v.ReportFocus = true
 	return v
 }
 
@@ -1141,6 +1143,9 @@ func (m replModel) inputMetaStatusLine() string {
 		parts = append(parts, timerText)
 	}
 	parts = append(parts, renderMode(m.currentMode()))
+	if indicator := m.changes.Indicator(); indicator != "" {
+		parts = append(parts, indicator)
+	}
 	return "  " + strings.Join(parts, repltheme.MetaLabelStyle.Render(" • "))
 }
 
@@ -1149,7 +1154,7 @@ func (m *replModel) replayLoadedSession(loaded *session.LoadedSession) {
 		return
 	}
 
-	replay := newSessionReplay(m.width, m.mdRenderer, m.ctx.workingDir)
+	replay := newSessionReplay(m.outputWidth(), m.mdRenderer, m.ctx.workingDir)
 	replay.handler.SetShowThinking(m.showThinking)
 	replay.handler.SetDisplayOptions(m.stream.handler.DisplayOptions())
 

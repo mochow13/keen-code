@@ -48,13 +48,13 @@ func (m *replModel) queuedHeight() int {
 	return 1 + len(m.queuedInputs)
 }
 
-func (m replModel) renderQueuedInputs() string {
+func (m *replModel) renderQueuedInputs() string {
 	if len(m.queuedInputs) == 0 {
 		return ""
 	}
 	chip := repltheme.QueueChipStyle.Render("queue")
 	chipWidth := lipgloss.Width(chip)
-	maxWidth := m.width - chipWidth - queueItemHorizontalSpace
+	maxWidth := m.outputWidth() - chipWidth - queueItemHorizontalSpace
 	if maxWidth < minQueuedItemWidth {
 		maxWidth = minQueuedItemWidth
 	}
