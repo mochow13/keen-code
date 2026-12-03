@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.73.0] - 2026-12-03
+
+### Added
+- Add a Git changes panel to the REPL with working-tree diffs, turn-level edit markers, split and full-screen layouts, and keyboard and mouse navigation.
+- Add a `memory_write` tool for agent-managed global and project memory.
+- Add new Gemini 4 models.
+- Add a Keen Code workshop presentation deck with diagram previews and a Slack channel slide.
+
+### Changed
+- Tighten the shared system prompt and add guidance for clarification, verification, and final responses.
+- Bump `go.opentelemetry.io/otel/sdk` from 1.46.0 to 1.47.0.
+
+### Fixed
+- Preserve the original user message and todo context across repeated automatic compaction, and unify manual and automatic compaction formatting.
+- Hide the N/A context status when model metadata is unavailable while retaining reported token totals.
+- Honor configured Google AI base URLs for custom Gemini-compatible endpoints.
+
 ## [0.72.0] - 2026-11-19
 
 ### Added
@@ -1213,7 +1230,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GoReleaser config for cross-platform binary distribution
 - npm wrapper package for installation via `npm install -g keen-code`
 
-[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.72.0...HEAD
+[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.73.0...HEAD
+[0.73.0]: https://github.com/mochow13/keen-code/compare/v0.72.0...v0.73.0
 [0.72.0]: https://github.com/mochow13/keen-code/compare/v0.71.0...v0.72.0
 [0.71.0]: https://github.com/mochow13/keen-code/compare/v0.70.1...v0.71.0
 [0.70.0]: https://github.com/mochow13/keen-code/compare/v0.69.0...v0.70.0
