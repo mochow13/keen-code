@@ -8,9 +8,12 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mochow13/keen-code/internal/agentcore"
 	"github.com/mochow13/keen-code/internal/cli/repl/gitchanges"
+	replsyntax "github.com/mochow13/keen-code/internal/cli/repl/syntax"
+	repltheme "github.com/mochow13/keen-code/internal/cli/repl/theme"
 )
 
 func gitRun(t *testing.T, dir string, args ...string) {
@@ -202,7 +205,7 @@ func TestRenderDiffWrapsChangesAndTruncatesContext(t *testing.T) {
 			{Kind: gitchanges.LineAdded, New: 2, Text: long},
 		},
 	}}}
-	lines, hunks := renderDiff(d, 40)
+	lines, hunks := renderDiff(d, highlightGitDiff(d, "main.go"), 40)
 	if len(hunks) != 1 || hunks[0] != 0 || len(lines) < 4 {
 		t.Fatalf("lines=%d hunks=%v", len(lines), hunks)
 	}
@@ -339,5 +342,78 @@ func TestChangesPanelPadBlock(t *testing.T) {
 	block := PadBlock("ab\ncdef", 3, 3)
 	if block != "ab \ncd…\n   " {
 		t.Fatalf("block = %q", block)
+	}
+}
+
+func TestRenderDiffSyntaxHighlightsSelectedFile(t *testing.T) {
+	d := &gitchanges.Diff{Hunks: []gitchanges.Hunk{{
+		OldStart: 1, OldCount: 1, NewStart: 1, NewCount: 2,
+		Lines: []gitchanges.Line{
+			{Kind: gitchanges.LineContext, Old: 1, New: 1, Text: "package main"},
+			{Kind: gitchanges.LineAdded, New: 2, Text: `func main() { println("ok") }`},
+		},
+	}}}
+	lines, _ := renderDiff(d, highlightGitDiff(d, "main.go"), 100)
+	rendered := strings.Join(lines, "\n")
+	keyword := lipgloss.NewStyle().Foreground(repltheme.SecondaryColor).Render("package")
+	if !strings.Contains(rendered, keyword) {
+		t.Fatalf("Go keyword should use syntax color: %q", rendered)
+	}
+	if !strings.Contains(rendered, "\x1b[48;") {
+		t.Fatalf("syntax highlighting should preserve diff backgrounds: %q", rendered)
+	}
+}
+
+func TestPanelDiffCacheRefreshesOnThemeChange(t *testing.T) {
+	previous := repltheme.CurrentThemeName
+	t.Cleanup(func() { repltheme.ApplyTheme(previous) })
+	d := &gitchanges.Diff{Hunks: []gitchanges.Hunk{{
+		OldStart: 1, OldCount: 1, NewStart: 1, NewCount: 1,
+		Lines: []gitchanges.Line{{Kind: gitchanges.LineContext, Old: 1, New: 1, Text: "package main"}},
+	}}}
+	p := &Panel{selected: rowKey{path: "main.go"}}
+	entry := &diffEntry{diff: d}
+
+	repltheme.ApplyTheme("default")
+	beforeLines, _ := p.diffBody(entry, 100)
+	before := strings.Join(beforeLines, "\n")
+	repltheme.ApplyTheme("dracula")
+	afterLines, _ := p.diffBody(entry, 100)
+	after := strings.Join(afterLines, "\n")
+	if before == after {
+		t.Fatal("cached diff should use the new theme without a width change")
+	}
+	if entry.themeRevision != repltheme.Revision() {
+		t.Fatal("panel should record the theme revision used for its cache")
+	}
+}
+
+func TestPanelDiffResizeReusesHighlights(t *testing.T) {
+	d := &gitchanges.Diff{Hunks: []gitchanges.Hunk{{
+		OldStart: 1, OldCount: 1, NewStart: 1, NewCount: 1,
+		Lines: []gitchanges.Line{{Kind: gitchanges.LineContext, Old: 1, New: 1, Text: "package main"}},
+	}}}
+	p := &Panel{selected: rowKey{path: "main.go"}}
+	entry := &diffEntry{diff: d}
+	p.diffBody(entry, 100)
+	first := &entry.highlighted[0]
+	p.diffBody(entry, 60)
+	if &entry.highlighted[0] != first {
+		t.Fatal("a width change should not re-highlight the diff")
+	}
+}
+
+func TestWrappedAddedLineDoesNotLeakBackgroundAcrossSplitRows(t *testing.T) {
+	line := gitchanges.Line{Kind: gitchanges.LineAdded, New: 301, Text: `if segment.ToolCall.Name == "edit_file" || segment.ToolCall.Name == "write_file" {`}
+	_, highlighted := replsyntax.HighlightDiff("handler.go", nil, []replsyntax.SourceLine{{Number: line.New, Text: line.Text}})
+	rows := renderDiffLine(line, 3, 54, highlighted[0])
+	if len(rows) < 2 {
+		t.Fatalf("rendered rows = %d, want a wrapped line", len(rows))
+	}
+	joined := lipgloss.JoinHorizontal(lipgloss.Top, "main panel\nnext row", "│\n│", strings.Join(rows, "\n"))
+	for i, row := range strings.Split(joined, "\n") {
+		if !strings.HasSuffix(row, "\x1b[m") && !strings.HasSuffix(row, "\x1b[0m") {
+			t.Fatalf("split row %d leaves a background active: %q", i, row)
+		}
 	}
 }

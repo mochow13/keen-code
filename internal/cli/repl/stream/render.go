@@ -11,6 +11,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	reploutput "github.com/mochow13/keen-code/internal/cli/repl/output"
+	replsyntax "github.com/mochow13/keen-code/internal/cli/repl/syntax"
 	repltheme "github.com/mochow13/keen-code/internal/cli/repl/theme"
 )
 
@@ -132,7 +133,11 @@ func (sh *StreamHandler) renderViewLines(width int) []string {
 				lines = append(lines, renderPermissionCard(seg, width)...)
 			}
 		case SegmentDiff:
-			lines = append(lines, renderDiffSegment(seg, width)...)
+			if seg.renderedLines == nil || seg.diffCache.renderedTheme != repltheme.Revision() {
+				seg.renderedLines = renderDiffSegment(seg, width)
+				seg.diffCache.renderedTheme = repltheme.Revision()
+			}
+			lines = append(lines, seg.renderedLines...)
 		case SegmentAskUser:
 			if seg.AskUser != nil {
 				if card := seg.AskUser.Render(width); card != "" {
@@ -598,20 +603,68 @@ func renderDiffSegment(seg *Segment, width int) []string {
 	padding := strings.Repeat(" ", diffLeftPadding)
 	rule := padding + repltheme.RuleStyle.Render(strings.Repeat("─", rowWidth))
 
+	highlighted := cachedDiffHighlights(seg)
 	lines := make([]string, 0, len(seg.DiffLines)+3)
 	lines = append(lines, "", rule)
 	rendered := false
-	for _, dl := range seg.DiffLines {
+	for i, dl := range seg.DiffLines {
 		if dl.Kind == agentcore.EditDiffLineHunk {
 			if rendered {
 				lines = append(lines, padding+repltheme.DiffLineNumStyle.Render(fmt.Sprintf("%*s", diffNumWidth, "⋮")))
 			}
 			continue
 		}
-		lines = append(lines, renderDiffRow(dl, rowWidth, padding)...)
+		lines = append(lines, renderDiffRow(dl, rowWidth, padding, highlighted[i])...)
 		rendered = true
 	}
 	return append(lines, rule)
+}
+
+// cachedDiffHighlights keeps syntax spans across width changes and transcript
+// renders; only a theme change makes them stale.
+func cachedDiffHighlights(seg *Segment) []replsyntax.SpanLine {
+	cache := &seg.diffCache
+	if cache.highlights == nil || cache.highlightsTheme != repltheme.Revision() {
+		cache.highlights = highlightDiffLines(seg)
+		cache.highlightsTheme = repltheme.Revision()
+	}
+	return cache.highlights
+}
+
+func highlightDiffLines(seg *Segment) []replsyntax.SpanLine {
+	oldLines := make([]replsyntax.SourceLine, 0, len(seg.DiffLines))
+	newLines := make([]replsyntax.SourceLine, 0, len(seg.DiffLines))
+	oldIndexes := make([]int, len(seg.DiffLines))
+	newIndexes := make([]int, len(seg.DiffLines))
+	for i, line := range seg.DiffLines {
+		oldIndexes[i], newIndexes[i] = -1, -1
+		content := strings.ReplaceAll(line.Content, "\t", strings.Repeat(" ", diffTabWidth))
+		switch line.Kind {
+		case agentcore.EditDiffLineHunk:
+			continue
+		case agentcore.EditDiffLineAdded:
+			newIndexes[i] = len(newLines)
+			newLines = append(newLines, replsyntax.SourceLine{Number: line.NewLineNum, Text: content})
+		case agentcore.EditDiffLineRemoved:
+			oldIndexes[i] = len(oldLines)
+			oldLines = append(oldLines, replsyntax.SourceLine{Number: line.OldLineNum, Text: content})
+		default:
+			oldIndexes[i], newIndexes[i] = len(oldLines), len(newLines)
+			oldLines = append(oldLines, replsyntax.SourceLine{Number: line.OldLineNum, Text: content})
+			newLines = append(newLines, replsyntax.SourceLine{Number: line.NewLineNum, Text: content})
+		}
+	}
+	oldHighlighted, newHighlighted := replsyntax.HighlightDiff(seg.DiffPath, oldLines, newLines)
+	highlighted := make([]replsyntax.SpanLine, len(seg.DiffLines))
+	for i := range highlighted {
+		switch {
+		case oldIndexes[i] >= 0:
+			highlighted[i] = oldHighlighted[oldIndexes[i]]
+		case newIndexes[i] >= 0:
+			highlighted[i] = newHighlighted[newIndexes[i]]
+		}
+	}
+	return highlighted
 }
 
 func hasDiffChanges(lines []agentcore.EditDiffLine) bool {
@@ -623,7 +676,7 @@ func hasDiffChanges(lines []agentcore.EditDiffLine) bool {
 	return false
 }
 
-func renderDiffRow(dl agentcore.EditDiffLine, rowWidth int, padding string) []string {
+func renderDiffRow(dl agentcore.EditDiffLine, rowWidth int, padding string, content replsyntax.SpanLine) []string {
 	var gutter, sign string
 	signStyle := repltheme.DiffContextStyle
 	textStyle := lipgloss.NewStyle()
@@ -644,17 +697,16 @@ func renderDiffRow(dl agentcore.EditDiffLine, rowWidth int, padding string) []st
 	numStyle := repltheme.DiffLineNumStyle.Background(bg)
 	signStyle = signStyle.Background(bg)
 	contentWidth := max(rowWidth-lipgloss.Width(gutter)-3, 1)
-	content := strings.ReplaceAll(dl.Content, "\t", strings.Repeat(" ", diffTabWidth))
-	chunks := strings.Split(ansi.Wrap(content, contentWidth, ""), "\n")
+	chunks := replsyntax.Wrap(content, contentWidth)
 
 	rows := make([]string, 0, len(chunks))
 	for i, chunk := range chunks {
 		if i == 1 {
 			gutter, sign = strings.Repeat(" ", lipgloss.Width(gutter)), " "
 		}
-		row := padding + numStyle.Render(gutter+" ") + signStyle.Render(sign+" ") + textStyle.Render(chunk)
+		row := padding + numStyle.Render(gutter+" ") + signStyle.Render(sign+" ") + replsyntax.Render(chunk, textStyle)
 		if tinted {
-			if fill := contentWidth - ansi.StringWidth(chunk); fill > 0 {
+			if fill := contentWidth - replsyntax.Width(chunk); fill > 0 {
 				row += textStyle.Render(strings.Repeat(" ", fill))
 			}
 		}

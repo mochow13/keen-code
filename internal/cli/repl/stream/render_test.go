@@ -8,6 +8,7 @@ import (
 
 	"github.com/mochow13/keen-code/internal/agentcore"
 	reploutput "github.com/mochow13/keen-code/internal/cli/repl/output"
+	replsyntax "github.com/mochow13/keen-code/internal/cli/repl/syntax"
 	repltheme "github.com/mochow13/keen-code/internal/cli/repl/theme"
 
 	"charm.land/lipgloss/v2"
@@ -539,5 +540,87 @@ func TestBashBlocksWithBodyAreSpaced(t *testing.T) {
 		if got := strings.Join(trimmed, "\n"); got != want {
 			t.Fatalf("%s spacing:\n%s\nwant:\n%s", name, got, want)
 		}
+	}
+}
+
+func TestHandleDiffUsesToolPathForSyntaxHighlighting(t *testing.T) {
+	handler := NewStreamHandler(nil)
+	handler.HandleToolStart(&agentcore.ToolCall{Name: agentcore.ToolNameEditFile, Input: map[string]any{"path": "main.go"}})
+	handler.HandleDiff([]agentcore.EditDiffLine{
+		{Kind: agentcore.EditDiffLineContext, OldLineNum: 1, NewLineNum: 1, Content: "package main"},
+		{Kind: agentcore.EditDiffLineAdded, NewLineNum: 2, Content: `func main() { println("ok") }`},
+	})
+	if got := handler.segments[1].DiffPath; got != "main.go" {
+		t.Fatalf("diff path = %q", got)
+	}
+	lines := renderDiffSegment(&handler.segments[1], 100)
+	rendered := strings.Join(lines, "\n")
+	keyword := lipgloss.NewStyle().Foreground(repltheme.SecondaryColor).Render("package")
+	if !strings.Contains(rendered, keyword) {
+		t.Fatalf("Go keyword should use syntax color: %q", rendered)
+	}
+	if !strings.Contains(rendered, "\x1b[48;") {
+		t.Fatalf("syntax highlighting should preserve diff backgrounds: %q", rendered)
+	}
+}
+
+func TestToolDiffCacheRefreshesOnThemeChange(t *testing.T) {
+	previous := repltheme.CurrentThemeName
+	t.Cleanup(func() { repltheme.ApplyTheme(previous) })
+	handler := NewStreamHandler(nil)
+	handler.HandleToolStart(&agentcore.ToolCall{Name: agentcore.ToolNameEditFile, Input: map[string]any{"path": "main.go"}})
+	handler.HandleDiff([]agentcore.EditDiffLine{{Kind: agentcore.EditDiffLineContext, OldLineNum: 1, NewLineNum: 1, Content: "package main"}})
+
+	repltheme.ApplyTheme("default")
+	before := handler.View(100)
+	repltheme.ApplyTheme("dracula")
+	after := handler.View(100)
+	if before == after {
+		t.Fatal("cached diff should use the new theme without a width change")
+	}
+	if handler.segments[1].diffCache.renderedTheme != repltheme.Revision() {
+		t.Fatal("tool diff should record the theme revision used for its cache")
+	}
+}
+
+func TestWrappedToolDiffRowsResetStyles(t *testing.T) {
+	line := agentcore.EditDiffLine{Kind: agentcore.EditDiffLineAdded, NewLineNum: 1, Content: `x := "` + strings.Repeat("a", 77) + `"`}
+	content := replsyntax.SpanLine{{Text: line.Content, Foreground: repltheme.DiffAddColor}}
+	rows := renderDiffRow(line, 40, "", content)
+	if len(rows) < 2 {
+		t.Fatalf("rows = %d, want wrapped rows", len(rows))
+	}
+	for i, row := range rows {
+		if !strings.HasSuffix(row, "\x1b[m") && !strings.HasSuffix(row, "\x1b[0m") {
+			t.Fatalf("row %d leaves styles active: %q", i, row)
+		}
+		parts := strings.Split(strings.TrimSuffix(row, "\x1b[m"), "\x1b[m")
+		if !strings.Contains(parts[len(parts)-1], "48;2;") {
+			t.Fatalf("row %d lost the diff background: %q", i, row)
+		}
+	}
+}
+
+func TestMemoryDiffDoesNotUseEarlierEditPath(t *testing.T) {
+	handler := NewStreamHandler(nil)
+	handler.HandleToolStart(&agentcore.ToolCall{Name: agentcore.ToolNameEditFile, Input: map[string]any{"path": "main.go"}})
+	handler.HandleToolStart(&agentcore.ToolCall{Name: agentcore.ToolNameMemory, Input: map[string]any{"scope": "project"}})
+	handler.HandleDiff([]agentcore.EditDiffLine{{Kind: agentcore.EditDiffLineAdded, NewLineNum: 1, Content: "- note"}})
+	if got := handler.segments[len(handler.segments)-1].DiffPath; got != "MEMORY.md" {
+		t.Fatalf("diff path = %q, want MEMORY.md", got)
+	}
+}
+
+func TestToolDiffResizeAndTranscriptReuseHighlights(t *testing.T) {
+	handler := NewStreamHandler(nil)
+	handler.HandleToolStart(&agentcore.ToolCall{Name: agentcore.ToolNameEditFile, Input: map[string]any{"path": "main.go"}})
+	handler.HandleDiff([]agentcore.EditDiffLine{{Kind: agentcore.EditDiffLineAdded, NewLineNum: 1, Content: "package main"}})
+	handler.View(100)
+	seg := &handler.segments[1]
+	first := &seg.diffCache.highlights[0]
+	handler.View(70)
+	handler.TranscriptLines()
+	if &seg.diffCache.highlights[0] != first {
+		t.Fatal("width changes and transcript renders should reuse diff highlights")
 	}
 }

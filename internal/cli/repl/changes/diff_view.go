@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mochow13/keen-code/internal/cli/repl/gitchanges"
+	replsyntax "github.com/mochow13/keen-code/internal/cli/repl/syntax"
 	repltheme "github.com/mochow13/keen-code/internal/cli/repl/theme"
 )
 
@@ -105,15 +106,23 @@ func formatSize(n int64) string {
 }
 
 func (p *Panel) diffBody(entry *diffEntry, width int) ([]string, []int) {
-	if entry.lines != nil && entry.renderWidth == width {
+	if entry.lines != nil && entry.renderWidth == width && entry.themeRevision == repltheme.Revision() {
 		return entry.lines, entry.hunkRows
 	}
-	entry.lines, entry.hunkRows = renderDiff(entry.diff, width)
+	if entry.highlighted == nil || entry.highlightedRevision != repltheme.Revision() {
+		entry.highlighted = nil
+		if entry.diff != nil {
+			entry.highlighted = highlightGitDiff(entry.diff, p.selected.path)
+		}
+		entry.highlightedRevision = repltheme.Revision()
+	}
+	entry.lines, entry.hunkRows = renderDiff(entry.diff, entry.highlighted, width)
 	entry.renderWidth = width
+	entry.themeRevision = repltheme.Revision()
 	return entry.lines, entry.hunkRows
 }
 
-func renderDiff(d *gitchanges.Diff, width int) ([]string, []int) {
+func renderDiff(d *gitchanges.Diff, highlighted []replsyntax.SpanLine, width int) ([]string, []int) {
 	if d == nil {
 		return []string{}, nil
 	}
@@ -126,6 +135,7 @@ func renderDiff(d *gitchanges.Diff, width int) ([]string, []int) {
 
 	lines := make([]string, 0, 64)
 	hunkRows := make([]int, 0, len(d.Hunks))
+	lineIndex := 0
 	for _, h := range d.Hunks {
 		if h.GapBefore > 0 {
 			lines = append(lines, renderGap(h.GapBefore, width))
@@ -137,13 +147,46 @@ func renderDiff(d *gitchanges.Diff, width int) ([]string, []int) {
 		}
 		lines = append(lines, fitLine(" "+header, width))
 		for _, l := range h.Lines {
-			lines = append(lines, renderDiffLine(l, numWidth, width)...)
+			lines = append(lines, renderDiffLine(l, numWidth, width, highlighted[lineIndex])...)
+			lineIndex++
 		}
 	}
 	if d.GapAfter > 0 {
 		lines = append(lines, renderGap(d.GapAfter, width))
 	}
 	return lines, hunkRows
+}
+
+func highlightGitDiff(d *gitchanges.Diff, path string) []replsyntax.SpanLine {
+	oldLines := make([]replsyntax.SourceLine, 0, 64)
+	newLines := make([]replsyntax.SourceLine, 0, 64)
+	type sourceRef struct{ old, new int }
+	refs := make([]sourceRef, 0, 64)
+	for _, hunk := range d.Hunks {
+		for _, line := range hunk.Lines {
+			ref := sourceRef{old: -1, new: -1}
+			text := strings.ReplaceAll(line.Text, "\t", strings.Repeat(" ", tabWidth))
+			if line.Kind != gitchanges.LineAdded {
+				ref.old = len(oldLines)
+				oldLines = append(oldLines, replsyntax.SourceLine{Number: line.Old, Text: text})
+			}
+			if line.Kind != gitchanges.LineRemoved {
+				ref.new = len(newLines)
+				newLines = append(newLines, replsyntax.SourceLine{Number: line.New, Text: text})
+			}
+			refs = append(refs, ref)
+		}
+	}
+	oldHighlighted, newHighlighted := replsyntax.HighlightDiff(path, oldLines, newLines)
+	highlighted := make([]replsyntax.SpanLine, len(refs))
+	for i, ref := range refs {
+		if ref.old >= 0 {
+			highlighted[i] = oldHighlighted[ref.old]
+		} else if ref.new >= 0 {
+			highlighted[i] = newHighlighted[ref.new]
+		}
+	}
+	return highlighted
 }
 
 // hunkHeaderStart follows git: an empty range names the line before it.
@@ -165,7 +208,7 @@ func renderGap(n int, width int) string {
 	return repltheme.ToolMetaStyle.Render(strings.Repeat("┄", side) + text + strings.Repeat("┄", rest))
 }
 
-func renderDiffLine(l gitchanges.Line, numWidth, width int) []string {
+func renderDiffLine(l gitchanges.Line, numWidth, width int, content replsyntax.SpanLine) []string {
 	oldNum, newNum, sign := fmt.Sprint(l.Old), fmt.Sprint(l.New), " "
 	numStyle, signStyle, textStyle := repltheme.DiffLineNumStyle, repltheme.DiffContextStyle, repltheme.DiffContextStyle
 	switch l.Kind {
@@ -183,10 +226,9 @@ func renderDiffLine(l gitchanges.Line, numWidth, width int) []string {
 	}
 	gutter := fmt.Sprintf("%*s %*s ", numWidth, oldNum, numWidth, newNum)
 	contentWidth := max(width-ansi.StringWidth(gutter)-2, 1)
-	text := sanitize(strings.ReplaceAll(l.Text, "\t", strings.Repeat(" ", tabWidth)))
-	chunks := []string{ansi.Truncate(text, contentWidth, "…")}
+	chunks := []replsyntax.SpanLine{replsyntax.Truncate(content, contentWidth)}
 	if tinted {
-		chunks = strings.Split(ansi.Hardwrap(text, contentWidth, true), "\n")
+		chunks = replsyntax.Wrap(content, contentWidth)
 	}
 	rows := make([]string, 0, len(chunks))
 	for i, chunk := range chunks {
@@ -194,8 +236,8 @@ func renderDiffLine(l gitchanges.Line, numWidth, width int) []string {
 		if i > 0 {
 			g, s = strings.Repeat(" ", ansi.StringWidth(gutter)), " "
 		}
-		row := numStyle.Render(g) + signStyle.Render(s+" ") + textStyle.Render(chunk)
-		if fill := contentWidth - ansi.StringWidth(chunk); fill > 0 && tinted {
+		row := numStyle.Render(g) + signStyle.Render(s+" ") + replsyntax.Render(chunk, textStyle)
+		if fill := contentWidth - replsyntax.Width(chunk); fill > 0 && tinted {
 			row += textStyle.Render(strings.Repeat(" ", fill))
 		}
 		rows = append(rows, row)

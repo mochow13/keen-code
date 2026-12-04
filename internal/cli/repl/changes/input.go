@@ -2,7 +2,6 @@ package changes
 
 import (
 	"os"
-	"os/exec"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -167,8 +166,11 @@ func (p *Panel) openInEditor() Result {
 	if len(editor) == 0 {
 		return Result{Handled: true, Notify: "Set $EDITOR to open files"}
 	}
-	cmd := exec.Command(editor[0], append(editor[1:], p.repo.AbsPath(p.selected.path))...)
-	return Result{Handled: true, Cmd: tea.ExecProcess(cmd, func(error) tea.Msg { return editorDoneMsg{} })}
+	cmd, err := editorCmd(editor, p.repo.AbsPath(p.selected.path))
+	if err != nil {
+		return Result{Handled: true, Notify: "Could not open editor: " + err.Error()}
+	}
+	return Result{Handled: true, Cmd: cmd}
 }
 
 func (p *Panel) selectedDiff() *diffEntry {

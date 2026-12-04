@@ -51,6 +51,63 @@ func NewStore(workingDir string) (*Store, error) {
 }
 
 func (s *Store) List() ([]Summary, error) {
+	transcripts, err := s.transcripts()
+	if err != nil || transcripts == nil {
+		return nil, err
+	}
+
+	summaries := make([]Summary, 0, len(transcripts))
+	for _, transcript := range transcripts {
+		summary, ok, err := transcript.summarize()
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			summaries = append(summaries, summary)
+		}
+	}
+	sortSummaries(summaries)
+	return summaries, nil
+}
+
+// Latest returns the most recently updated session without parsing older
+// transcripts, which List would do.
+func (s *Store) Latest() (*Summary, error) {
+	transcripts, err := s.transcripts()
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(transcripts, func(i, j int) bool {
+		return transcripts[i].updatedAt.After(transcripts[j].updatedAt)
+	})
+
+	// Transcripts sharing the newest timestamp are ordered by sequence, as in List.
+	var candidates []Summary
+	for _, transcript := range transcripts {
+		if len(candidates) > 0 && !transcript.updatedAt.Equal(candidates[0].UpdatedAt) {
+			break
+		}
+		summary, ok, err := transcript.summarize()
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			candidates = append(candidates, summary)
+		}
+	}
+	if len(candidates) == 0 {
+		return nil, nil
+	}
+	sortSummaries(candidates)
+	return &candidates[0], nil
+}
+
+type transcriptFile struct {
+	name, dir, path string
+	updatedAt       time.Time
+}
+
+func (s *Store) transcripts() ([]transcriptFile, error) {
 	entries, err := os.ReadDir(s.namespaceDir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -59,39 +116,41 @@ func (s *Store) List() ([]Summary, error) {
 		return nil, fmt.Errorf("read session namespace: %w", err)
 	}
 
-	summaries := make([]Summary, 0, len(entries))
+	transcripts := make([]transcriptFile, 0, len(entries))
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
 		}
-
 		dir := filepath.Join(s.namespaceDir, entry.Name())
 		transcriptPath := filepath.Join(dir, transcriptFileName)
 		info, err := os.Stat(transcriptPath)
 		if err != nil {
 			continue
 		}
-
-		events, err := loadEvents(transcriptPath)
-		if err != nil {
-			return nil, err
-		}
-
-		summary := summarize(entry.Name(), dir, transcriptPath, info.ModTime(), events)
-		if summary.ID == "" && len(events) == 0 {
-			continue
-		}
-		summaries = append(summaries, summary)
+		transcripts = append(transcripts, transcriptFile{name: entry.Name(), dir: dir, path: transcriptPath, updatedAt: info.ModTime()})
 	}
+	return transcripts, nil
+}
 
+func (t transcriptFile) summarize() (Summary, bool, error) {
+	events, err := loadEvents(t.path)
+	if err != nil {
+		return Summary{}, false, err
+	}
+	summary := summarize(t.name, t.dir, t.path, t.updatedAt, events)
+	if summary.ID == "" && len(events) == 0 {
+		return Summary{}, false, nil
+	}
+	return summary, true, nil
+}
+
+func sortSummaries(summaries []Summary) {
 	sort.Slice(summaries, func(i, j int) bool {
 		if summaries[i].UpdatedAt.Equal(summaries[j].UpdatedAt) {
 			return summaries[i].LastSeq > summaries[j].LastSeq
 		}
 		return summaries[i].UpdatedAt.After(summaries[j].UpdatedAt)
 	})
-
-	return summaries, nil
 }
 
 func PruneExpired(root string, cutoff time.Time) error {
