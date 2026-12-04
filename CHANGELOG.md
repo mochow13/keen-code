@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.74.0] - 2026-12-04
+
+### Added
+- Syntax-highlight diffs in the transcript and the Git changes panel, using the active theme's colors. Very large diffs fall back to plain text.
+
+### Changed
+- Revamp the docs site landing page with a session replay, install section, and new site-wide fonts.
+
+### Fixed
+- Speed up REPL startup by reading only the most recent session for the resume hint instead of parsing every saved transcript.
+- Open GUI editors from the changes panel without blanking the REPL while the editor starts.
+
 ## [0.73.0] - 2026-12-03
 
 ### Added
@@ -1230,7 +1242,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GoReleaser config for cross-platform binary distribution
 - npm wrapper package for installation via `npm install -g keen-code`
 
-[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.73.0...HEAD
+[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.74.0...HEAD
+[0.74.0]: https://github.com/mochow13/keen-code/compare/v0.73.0...v0.74.0
 [0.73.0]: https://github.com/mochow13/keen-code/compare/v0.72.0...v0.73.0
 [0.72.0]: https://github.com/mochow13/keen-code/compare/v0.71.0...v0.72.0
 [0.71.0]: https://github.com/mochow13/keen-code/compare/v0.70.1...v0.71.0
