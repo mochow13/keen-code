@@ -3,6 +3,7 @@ package theme
 import (
 	"charm.land/lipgloss/v2"
 	"charm.land/lipgloss/v2/compat"
+	"sync/atomic"
 )
 
 type Theme struct {
@@ -172,6 +173,10 @@ var Themes = []Theme{
 }
 
 var CurrentThemeName = DefaultThemeName
+var themeRevision atomic.Uint64
+
+// Revision changes whenever syntax and diff colors are rebuilt.
+func Revision() uint64 { return themeRevision.Load() }
 
 func ThemeByName(name string) (Theme, bool) {
 	for _, t := range Themes {
@@ -207,6 +212,7 @@ func ApplyTheme(name string) bool {
 	DiffRemoveBgColor = t.DiffRemoveBg
 	rebuildThemedStyles(t.OnAccent, t.OnError)
 	CurrentThemeName = t.Name
+	themeRevision.Add(1)
 	return true
 }
 

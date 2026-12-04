@@ -292,8 +292,24 @@ func (sh *StreamHandler) pendingBashSegment(toolCall *agentcore.ToolCall) *Segme
 }
 
 func (sh *StreamHandler) HandleDiff(lines []agentcore.EditDiffLine) {
+	path := ""
+	for _, segment := range slices.Backward(sh.segments) {
+		if segment.Kind != SegmentToolStart || segment.ToolCall == nil {
+			continue
+		}
+		switch segment.ToolCall.Name {
+		case agentcore.ToolNameEditFile, agentcore.ToolNameWriteFile:
+			path, _ = segment.ToolCall.Input["path"].(string)
+		case agentcore.ToolNameMemory:
+			path = "MEMORY.md"
+		default:
+			continue
+		}
+		break
+	}
 	sh.segments = append(sh.segments, Segment{
 		Kind:      SegmentDiff,
+		DiffPath:  path,
 		DiffLines: lines,
 	})
 }

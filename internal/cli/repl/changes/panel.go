@@ -5,6 +5,7 @@ package changes
 import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/mochow13/keen-code/internal/cli/repl/gitchanges"
+	replsyntax "github.com/mochow13/keen-code/internal/cli/repl/syntax"
 )
 
 const (
@@ -68,9 +69,14 @@ type diffEntry struct {
 	err    error
 	forced bool
 
-	renderWidth int
-	lines       []string
-	hunkRows    []int
+	renderWidth   int
+	themeRevision uint64
+	lines         []string
+	hunkRows      []int
+
+	// highlighted is width-independent, so resizing reuses it.
+	highlighted         []replsyntax.SpanLine
+	highlightedRevision uint64
 }
 
 // Result tells the host what to do after the panel handled an input.

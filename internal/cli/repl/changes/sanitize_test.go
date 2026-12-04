@@ -33,7 +33,8 @@ func TestSanitizeCleanTextIsUnchanged(t *testing.T) {
 
 func TestDiffLineEscapesAreNeutralized(t *testing.T) {
 	line := gitchanges.Line{Kind: gitchanges.LineAdded, New: 1, Text: "\tcolor := \"\x1b[31mred\x1b[0m\"\r"}
-	rows := renderDiffLine(line, 3, 60)
+	diff := &gitchanges.Diff{Hunks: []gitchanges.Hunk{{Lines: []gitchanges.Line{line}}}}
+	rows := renderDiffLine(line, 3, 60, highlightGitDiff(diff, "main.go")[0])
 	if len(rows) != 1 {
 		t.Fatalf("rows = %q", rows)
 	}

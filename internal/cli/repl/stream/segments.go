@@ -6,6 +6,7 @@ import (
 	"github.com/mochow13/keen-code/internal/agentcore"
 	replaskuser "github.com/mochow13/keen-code/internal/cli/repl/askuser"
 	replpermissions "github.com/mochow13/keen-code/internal/cli/repl/permissions"
+	replsyntax "github.com/mochow13/keen-code/internal/cli/repl/syntax"
 )
 
 type SegmentType string
@@ -34,13 +35,25 @@ type Segment struct {
 	StderrFile    string
 	PermissionReq *replpermissions.Request
 	DiffLines     []agentcore.EditDiffLine
+	DiffPath      string
 	Agent         string
 	ActivityKey   string
 	EndToolCall   *agentcore.ToolCall
 	AskUser       *replaskuser.Card
 
 	renderedLines    []string
+	diffCache        diffCache
 	permissionCursor int
+}
+
+// diffCache holds state derived from a diff segment's DiffLines. Each part is
+// valid for the theme revision it was built with.
+type diffCache struct {
+	// highlights are width-independent syntax spans, shared read-only by clones.
+	highlights      []replsyntax.SpanLine
+	highlightsTheme uint64
+	// renderedTheme is the theme revision renderedLines was built with.
+	renderedTheme uint64
 }
 
 func CloneSegments(segments []Segment) []Segment {
