@@ -102,11 +102,7 @@ func TestCodexMaximumContextWindows(t *testing.T) {
 		"gpt-6-sol":     872000,
 		"gpt-6-luna":    872000,
 		"gpt-6-astra":   872000,
-		"gpt-5.6-sol":   872000,
-		"gpt-5.6-terra": 872000,
 		"gpt-5.6-luna":  872000,
-		"gpt-5.5":       272000,
-		"gpt-5.4":       272000,
 	} {
 		t.Run(modelID, func(t *testing.T) {
 			got, ok := reg.GetModelContextWindow("openai-codex", modelID)
@@ -198,13 +194,6 @@ func TestModel_ThinkingEffortsLoadFromYAML(t *testing.T) {
 		t.Errorf("expected gpt-5.4 to have xhigh effort, got %v", gpt.ThinkingEfforts)
 	}
 
-	codex, ok := reg.GetModel("openai-codex", "gpt-5.4")
-	if !ok {
-		t.Fatal("expected to find openai-codex/gpt-5.4")
-	}
-	if codex.ContextWindow != 272000 {
-		t.Fatalf("expected openai-codex/gpt-5.4 context 272000, got %d", codex.ContextWindow)
-	}
 
 	codexSol, ok := reg.GetModel("openai-codex", "gpt-6-sol")
 	if !ok {
@@ -246,18 +235,19 @@ func TestModel_ThinkingEffortsLoadFromYAML(t *testing.T) {
 	if !ok {
 		t.Fatal("expected to find minimax provider")
 	}
-	if len(minimaxProvider.Models) != 4 {
-		t.Fatalf("expected 4 minimax models, got %d", len(minimaxProvider.Models))
+	if len(minimaxProvider.Models) != 3 {
+		t.Fatalf("expected 3 minimax models, got %d", len(minimaxProvider.Models))
 	}
-	minimaxM27, ok := reg.GetModel("minimax", "MiniMax-M2.7")
+	minimaxM4, ok := reg.GetModel("minimax", "MiniMax-M4")
 	if !ok {
-		t.Fatal("expected to find minimax/MiniMax-M2.7")
+		t.Fatal("expected to find minimax/MiniMax-M4")
 	}
-	if minimaxM27.ContextWindow != 204800 {
-		t.Fatalf("expected minimax-m2.7 context 204800, got %d", minimaxM27.ContextWindow)
+	if minimaxM4.ContextWindow != 1000000 {
+		t.Fatalf("expected MiniMax-M4 context 1000000, got %d", minimaxM4.ContextWindow)
 	}
-	if minimaxM27.SupportsThinkingEffort() {
-		t.Fatalf("expected minimax-m2.7 to omit thinking efforts, got %v", minimaxM27.ThinkingEfforts)
+	expectedMiniMaxM4 := []string{"low", "medium", "high", "xhigh", "max"}
+	if !slices.Equal(minimaxM4.ThinkingEfforts, expectedMiniMaxM4) {
+		t.Fatalf("expected MiniMax-M4 efforts %v, got %v", expectedMiniMaxM4, minimaxM4.ThinkingEfforts)
 	}
 
 	opencode, ok := reg.GetProvider("opencode-go")
@@ -349,10 +339,10 @@ func TestModel_ThinkingEffortsLoadFromYAML(t *testing.T) {
 	if !ok {
 		t.Fatal("expected to find yolo-auto provider")
 	}
-	if len(yoloAuto.Models) != 2 {
-		t.Fatalf("expected 2 yolo-auto models, got %d", len(yoloAuto.Models))
+	if len(yoloAuto.Models) != 3 {
+		t.Fatalf("expected 3 yolo-auto models, got %d", len(yoloAuto.Models))
 	}
-	for _, modelID := range []string{"yolo", "yolo-small"} {
+	for _, modelID := range []string{"qwen3.8-27b", "yolo", "yolo-small"} {
 		alias, ok := reg.GetModel("yolo-auto", modelID)
 		if !ok {
 			t.Fatalf("expected to find yolo-auto/%s", modelID)
@@ -444,7 +434,6 @@ func TestGeminiAndKimiK31ProModels(t *testing.T) {
 		context  int
 		efforts  []string
 	}{
-		{"googleai", "gemini-4-argon", 1048576, []string{"low", "medium", "high"}},
 		{"opencode-go", "gemini-4-argon", 1048576, []string{"low", "medium", "high"}},
 		{"moonshotai", "kimi-k3.1-pro", 1048576, []string{"low", "high", "max"}},
 		{"opencode-go", "kimi-k3.1-pro", 1048576, []string{"low", "high", "max"}},
