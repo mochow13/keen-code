@@ -12,7 +12,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const version = "0.74.0"
+const version = "0.75.0"
 
 var (
 	telemetryMeasurementID string

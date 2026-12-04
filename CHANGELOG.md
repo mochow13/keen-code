@@ -7,8 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.75.0] - 2026-12-05
+
 ### Added
 - Add Gruvbox, Solarized, Rosé Pine, Kanagawa, Everforest, and Night Owl UI themes.
+- Highlight the changed words within modified diff lines in the Git changes panel and the transcript, like editor inline diffs.
+
+### Changed
+- Refresh the provider model registry with newer models (Claude Opus 4.7/4.6, Claude Haiku 5.5, GLM-5.4, MiniMax M4, Hy4, Step 5, Qwen 4 Max) and drop retired ones.
+
+### Fixed
+- Compute diffs that stay minimal for scattered edits, so accumulated surgical changes no longer render as large rewrites in the Git changes panel and edit results. Ambiguous insertions and deletions now land on indentation boundaries.
 
 ## [0.74.0] - 2026-12-04
 
@@ -1245,7 +1254,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GoReleaser config for cross-platform binary distribution
 - npm wrapper package for installation via `npm install -g keen-code`
 
-[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.74.0...HEAD
+[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.75.0...HEAD
+[0.75.0]: https://github.com/mochow13/keen-code/compare/v0.74.0...v0.75.0
 [0.74.0]: https://github.com/mochow13/keen-code/compare/v0.73.0...v0.74.0
 [0.73.0]: https://github.com/mochow13/keen-code/compare/v0.72.0...v0.73.0
 [0.72.0]: https://github.com/mochow13/keen-code/compare/v0.71.0...v0.72.0
