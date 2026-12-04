@@ -194,7 +194,6 @@ func TestModel_ThinkingEffortsLoadFromYAML(t *testing.T) {
 		t.Errorf("expected gpt-5.4 to have xhigh effort, got %v", gpt.ThinkingEfforts)
 	}
 
-
 	codexSol, ok := reg.GetModel("openai-codex", "gpt-6-sol")
 	if !ok {
 		t.Fatal("expected to find openai-codex/gpt-6-sol")
