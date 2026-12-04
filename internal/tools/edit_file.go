@@ -6,10 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 	"sort"
-	"strings"
 
-	udiff "github.com/aymanbagabas/go-udiff"
 	"github.com/mochow13/keen-code/internal/filesystem"
+	"github.com/mochow13/keen-code/internal/linediff"
 	"github.com/mochow13/keen-code/internal/memory"
 )
 
@@ -230,46 +229,20 @@ func (t *EditFileTool) Execute(ctx context.Context, input any) (any, error) {
 }
 
 func computeEditDiff(oldContent, newContent string) []EditDiffLine {
-	edits := udiff.Lines(oldContent, newContent)
-	unified, err := udiff.ToUnifiedDiff("old", "new", oldContent, edits, 3)
-	if err != nil {
-		return nil
-	}
-
 	var out []EditDiffLine
-	for _, hunk := range unified.Hunks {
-		fromCount, toCount := 0, 0
-		for _, l := range hunk.Lines {
-			switch l.Kind {
-			case udiff.Delete:
-				fromCount++
-			case udiff.Insert:
-				toCount++
-			default:
-				fromCount++
-				toCount++
-			}
-		}
+	for _, hunk := range linediff.Compute(oldContent, newContent, 3) {
 		out = append(out, EditDiffLine{
 			Kind:    DiffLineHunk,
-			Content: fmt.Sprintf("@@ -%d,%d +%d,%d @@", hunk.FromLine, fromCount, hunk.ToLine, toCount),
+			Content: fmt.Sprintf("@@ -%d,%d +%d,%d @@", hunk.OldStart, hunk.OldCount, hunk.NewStart, hunk.NewCount),
 		})
-
-		oldLine := hunk.FromLine
-		newLine := hunk.ToLine
 		for _, l := range hunk.Lines {
-			content := strings.TrimRight(l.Content, "\n")
 			switch l.Kind {
-			case udiff.Equal:
-				out = append(out, EditDiffLine{Kind: DiffLineContext, OldLineNum: oldLine, NewLineNum: newLine, Content: content})
-				oldLine++
-				newLine++
-			case udiff.Delete:
-				out = append(out, EditDiffLine{Kind: DiffLineRemoved, OldLineNum: oldLine, Content: content})
-				oldLine++
-			case udiff.Insert:
-				out = append(out, EditDiffLine{Kind: DiffLineAdded, NewLineNum: newLine, Content: content})
-				newLine++
+			case linediff.Equal:
+				out = append(out, EditDiffLine{Kind: DiffLineContext, OldLineNum: l.Old, NewLineNum: l.New, Content: l.Text})
+			case linediff.Delete:
+				out = append(out, EditDiffLine{Kind: DiffLineRemoved, OldLineNum: l.Old, Content: l.Text})
+			case linediff.Insert:
+				out = append(out, EditDiffLine{Kind: DiffLineAdded, NewLineNum: l.New, Content: l.Text})
 			}
 		}
 	}

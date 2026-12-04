@@ -162,8 +162,10 @@ func highlightGitDiff(d *gitchanges.Diff, path string) []replsyntax.SpanLine {
 	newLines := make([]replsyntax.SourceLine, 0, 64)
 	type sourceRef struct{ old, new int }
 	refs := make([]sourceRef, 0, 64)
+	kinds := make([]replsyntax.LineKind, 0, 64)
 	for _, hunk := range d.Hunks {
 		for _, line := range hunk.Lines {
+			kinds = append(kinds, syntaxKind(line.Kind))
 			ref := sourceRef{old: -1, new: -1}
 			text := strings.ReplaceAll(line.Text, "\t", strings.Repeat(" ", tabWidth))
 			if line.Kind != gitchanges.LineAdded {
@@ -186,7 +188,18 @@ func highlightGitDiff(d *gitchanges.Diff, path string) []replsyntax.SpanLine {
 			highlighted[i] = newHighlighted[ref.new]
 		}
 	}
+	replsyntax.EmphasizeChanges(highlighted, kinds)
 	return highlighted
+}
+
+func syntaxKind(kind gitchanges.LineKind) replsyntax.LineKind {
+	switch kind {
+	case gitchanges.LineAdded:
+		return replsyntax.LineAdded
+	case gitchanges.LineRemoved:
+		return replsyntax.LineRemoved
+	}
+	return replsyntax.LineContext
 }
 
 // hunkHeaderStart follows git: an empty range names the line before it.

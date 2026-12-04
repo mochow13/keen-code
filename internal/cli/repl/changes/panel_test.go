@@ -1,9 +1,11 @@
 package changes
 
 import (
+	"image/color"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -414,6 +416,69 @@ func TestWrappedAddedLineDoesNotLeakBackgroundAcrossSplitRows(t *testing.T) {
 	for i, row := range strings.Split(joined, "\n") {
 		if !strings.HasSuffix(row, "\x1b[m") && !strings.HasSuffix(row, "\x1b[0m") {
 			t.Fatalf("split row %d leaves a background active: %q", i, row)
+		}
+	}
+}
+
+var sgrPattern = regexp.MustCompile("\x1b\\[([0-9;:]*)m")
+
+// backgroundRuns returns the visible text drawn with the given background.
+func backgroundRuns(t *testing.T, rendered string, bg color.Color) []string {
+	t.Helper()
+	probe := lipgloss.NewStyle().Background(bg).Render("x")
+	m := sgrPattern.FindStringSubmatch(probe)
+	if m == nil {
+		t.Fatalf("no SGR in probe %q", probe)
+	}
+	want := m[1]
+	var runs []string
+	active, inRun := false, false
+	pos := 0
+	for _, loc := range append(sgrPattern.FindAllStringSubmatchIndex(rendered, -1), []int{len(rendered), len(rendered), len(rendered), len(rendered)}) {
+		if text := ansi.Strip(rendered[pos:loc[0]]); text != "" {
+			switch {
+			case !active:
+				inRun = false
+			case inRun:
+				runs[len(runs)-1] += text
+			default:
+				runs, inRun = append(runs, text), true
+			}
+		}
+		if loc[0] == len(rendered) {
+			break
+		}
+		params := rendered[loc[2]:loc[3]]
+		switch {
+		case strings.Contains(params, want):
+			active = true
+		case params == "" || params == "0" || strings.Contains(params, "48;") || strings.Contains(params, "49"):
+			active = false
+		}
+		pos = loc[1]
+	}
+	return runs
+}
+
+func TestRenderDiffEmphasizesChangedWords(t *testing.T) {
+	d := &gitchanges.Diff{Hunks: []gitchanges.Hunk{{
+		OldStart: 1, OldCount: 3, NewStart: 1, NewCount: 3,
+		Lines: []gitchanges.Line{
+			{Kind: gitchanges.LineContext, Old: 1, New: 1, Text: "func load(name string) error {"},
+			{Kind: gitchanges.LineRemoved, Old: 2, Text: `	return fmt.Errorf("load %s: %w", name, err)`},
+			{Kind: gitchanges.LineAdded, New: 2, Text: `	return fmt.Errorf("read config %s: %w", path, err)`},
+			{Kind: gitchanges.LineContext, Old: 3, New: 3, Text: "}"},
+		},
+	}}}
+	lines, _ := renderDiff(d, highlightGitDiff(d, "main.go"), 100)
+	removed := backgroundRuns(t, lines[2], repltheme.DiffRemoveEmphasisBgColor)
+	added := backgroundRuns(t, lines[3], repltheme.DiffAddEmphasisBgColor)
+	if strings.Join(removed, "|") != "load|name" || strings.Join(added, "|") != "read config|path" {
+		t.Fatalf("emphasis removed=%q added=%q", removed, added)
+	}
+	for _, i := range []int{1, 4} {
+		if runs := backgroundRuns(t, lines[i], repltheme.DiffAddEmphasisBgColor); runs != nil {
+			t.Fatalf("context line %d should not be emphasized: %q", i, runs)
 		}
 	}
 }

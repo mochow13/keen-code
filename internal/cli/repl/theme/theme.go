@@ -306,10 +306,21 @@ func ApplyTheme(name string) bool {
 	DiffRemoveColor = t.DiffRemove
 	DiffAddBgColor = t.DiffAddBg
 	DiffRemoveBgColor = t.DiffRemoveBg
+	DiffAddEmphasisBgColor = emphasisColor(t.DiffAddBg, t.DiffAdd)
+	DiffRemoveEmphasisBgColor = emphasisColor(t.DiffRemoveBg, t.DiffRemove)
 	rebuildThemedStyles(t.OnAccent, t.OnError)
 	CurrentThemeName = t.Name
 	themeRevision.Add(1)
 	return true
+}
+
+// emphasisColor derives the background for changed words by moving a diff
+// line background a third of the way toward its foreground color.
+func emphasisColor(bg, fg compat.AdaptiveColor) compat.AdaptiveColor {
+	return compat.AdaptiveColor{
+		Light: lipgloss.Blend1D(4, bg.Light, fg.Light)[1],
+		Dark:  lipgloss.Blend1D(4, bg.Dark, fg.Dark)[1],
+	}
 }
 
 func rebuildThemedStyles(onAccent, onError compat.AdaptiveColor) {

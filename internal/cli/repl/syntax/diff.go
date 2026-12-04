@@ -27,6 +27,7 @@ type Span struct {
 	Bold       bool
 	Italic     bool
 	Underline  bool
+	Background color.Color
 }
 
 type palette struct {
@@ -117,6 +118,9 @@ func Render(line SpanLine, base lipgloss.Style) string {
 		style := base
 		if span.Foreground != nil {
 			style = style.Foreground(span.Foreground)
+		}
+		if span.Background != nil {
+			style = style.Background(span.Background)
 		}
 		style = style.Bold(span.Bold).Italic(span.Italic).Underline(span.Underline)
 		out.WriteString(style.Render(span.Text))
@@ -295,7 +299,7 @@ func Wrap(line SpanLine, width int) []SpanLine {
 }
 
 func sameStyle(a, b Span) bool {
-	return a.Foreground == b.Foreground && a.Bold == b.Bold && a.Italic == b.Italic && a.Underline == b.Underline
+	return a.Foreground == b.Foreground && a.Background == b.Background && a.Bold == b.Bold && a.Italic == b.Italic && a.Underline == b.Underline
 }
 
 // Truncate limits highlighted text to width cells and adds an ellipsis when

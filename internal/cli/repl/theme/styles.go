@@ -93,6 +93,8 @@ var (
 		Light: lipgloss.Color("#FBE3E3"),
 		Dark:  lipgloss.Color("#3D1F22"),
 	}
+	DiffAddEmphasisBgColor    = emphasisColor(DiffAddBgColor, DiffAddColor)
+	DiffRemoveEmphasisBgColor = emphasisColor(DiffRemoveBgColor, DiffRemoveColor)
 
 	NormalStyle    = lipgloss.NewStyle()
 	TitleStyle     = lipgloss.NewStyle().Bold(true).Foreground(PrimaryColor)

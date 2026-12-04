@@ -241,6 +241,31 @@ func TestApplyThemeSetsDiffColors(t *testing.T) {
 	}
 }
 
+func TestApplyThemeSetsDistinctDiffEmphasisColors(t *testing.T) {
+	previous := CurrentThemeName
+	t.Cleanup(func() { ApplyTheme(previous) })
+	for _, theme := range Themes {
+		ApplyTheme(theme.Name)
+		for _, pair := range []struct {
+			name         string
+			fg, bg, emph compat.AdaptiveColor
+		}{
+			{"add", theme.DiffAdd, theme.DiffAddBg, DiffAddEmphasisBgColor},
+			{"remove", theme.DiffRemove, theme.DiffRemoveBg, DiffRemoveEmphasisBgColor},
+		} {
+			for _, c := range [][3]color.Color{{pair.fg.Light, pair.bg.Light, pair.emph.Light}, {pair.fg.Dark, pair.bg.Dark, pair.emph.Dark}} {
+				fg, bg, emph := c[0], c[1], c[2]
+				if ratio := contrastRatio(emph, bg); ratio < 1.3 {
+					t.Errorf("%s diff %s emphasis is too close to the line background (%.2f)", theme.Name, pair.name, ratio)
+				}
+				if contrastRatio(emph, bg) >= contrastRatio(fg, bg) {
+					t.Errorf("%s diff %s emphasis should stay closer to the line background than the sign color", theme.Name, pair.name)
+				}
+			}
+		}
+	}
+}
+
 func contrastRatio(a, b color.Color) float64 {
 	luminance := func(c color.Color) float64 {
 		r, g, bl, _ := c.RGBA()

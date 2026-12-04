@@ -2,7 +2,9 @@ package stream
 
 import (
 	"fmt"
+	"image/color"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -622,5 +624,63 @@ func TestToolDiffResizeAndTranscriptReuseHighlights(t *testing.T) {
 	handler.TranscriptLines()
 	if &seg.diffCache.highlights[0] != first {
 		t.Fatal("width changes and transcript renders should reuse diff highlights")
+	}
+}
+
+var sgrPattern = regexp.MustCompile("\x1b\\[([0-9;:]*)m")
+
+// backgroundRuns returns the visible text drawn with the given background.
+func backgroundRuns(t *testing.T, rendered string, bg color.Color) []string {
+	t.Helper()
+	probe := lipgloss.NewStyle().Background(bg).Render("x")
+	m := sgrPattern.FindStringSubmatch(probe)
+	if m == nil {
+		t.Fatalf("no SGR in probe %q", probe)
+	}
+	want := m[1]
+	var runs []string
+	active, inRun := false, false
+	pos := 0
+	for _, loc := range append(sgrPattern.FindAllStringSubmatchIndex(rendered, -1), []int{len(rendered), len(rendered), len(rendered), len(rendered)}) {
+		if text := ansi.Strip(rendered[pos:loc[0]]); text != "" {
+			switch {
+			case !active:
+				inRun = false
+			case inRun:
+				runs[len(runs)-1] += text
+			default:
+				runs, inRun = append(runs, text), true
+			}
+		}
+		if loc[0] == len(rendered) {
+			break
+		}
+		params := rendered[loc[2]:loc[3]]
+		switch {
+		case strings.Contains(params, want):
+			active = true
+		case params == "" || params == "0" || strings.Contains(params, "48;") || strings.Contains(params, "49"):
+			active = false
+		}
+		pos = loc[1]
+	}
+	return runs
+}
+
+func TestRenderDiffSegment_EmphasizesChangedWords(t *testing.T) {
+	seg := &Segment{DiffPath: "main.go", DiffLines: []agentcore.EditDiffLine{
+		{Kind: agentcore.EditDiffLineHunk, Content: "@@ -1,2 +1,2 @@"},
+		{Kind: agentcore.EditDiffLineRemoved, Content: "x := compute(a, b)", OldLineNum: 1},
+		{Kind: agentcore.EditDiffLineAdded, Content: "x := computeAll(a, b)", NewLineNum: 1},
+		{Kind: agentcore.EditDiffLineAdded, Content: "y := 2", NewLineNum: 2},
+	}}
+	lines := renderDiffSegment(seg, 80)
+	removed := backgroundRuns(t, lines[2], repltheme.DiffRemoveEmphasisBgColor)
+	added := backgroundRuns(t, lines[3], repltheme.DiffAddEmphasisBgColor)
+	if strings.Join(removed, "|") != "compute" || strings.Join(added, "|") != "computeAll" {
+		t.Fatalf("emphasis removed=%q added=%q", removed, added)
+	}
+	if runs := backgroundRuns(t, lines[4], repltheme.DiffAddEmphasisBgColor); strings.Join(runs, "|") != "y := 2" {
+		t.Fatalf("line with no counterpart should be fully emphasized as new text, got %q", runs)
 	}
 }

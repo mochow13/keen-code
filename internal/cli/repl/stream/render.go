@@ -636,6 +636,7 @@ func highlightDiffLines(seg *Segment) []replsyntax.SpanLine {
 	newLines := make([]replsyntax.SourceLine, 0, len(seg.DiffLines))
 	oldIndexes := make([]int, len(seg.DiffLines))
 	newIndexes := make([]int, len(seg.DiffLines))
+	kinds := make([]replsyntax.LineKind, len(seg.DiffLines))
 	for i, line := range seg.DiffLines {
 		oldIndexes[i], newIndexes[i] = -1, -1
 		content := strings.ReplaceAll(line.Content, "\t", strings.Repeat(" ", diffTabWidth))
@@ -643,9 +644,11 @@ func highlightDiffLines(seg *Segment) []replsyntax.SpanLine {
 		case agentcore.EditDiffLineHunk:
 			continue
 		case agentcore.EditDiffLineAdded:
+			kinds[i] = replsyntax.LineAdded
 			newIndexes[i] = len(newLines)
 			newLines = append(newLines, replsyntax.SourceLine{Number: line.NewLineNum, Text: content})
 		case agentcore.EditDiffLineRemoved:
+			kinds[i] = replsyntax.LineRemoved
 			oldIndexes[i] = len(oldLines)
 			oldLines = append(oldLines, replsyntax.SourceLine{Number: line.OldLineNum, Text: content})
 		default:
@@ -664,6 +667,7 @@ func highlightDiffLines(seg *Segment) []replsyntax.SpanLine {
 			highlighted[i] = newHighlighted[newIndexes[i]]
 		}
 	}
+	replsyntax.EmphasizeChanges(highlighted, kinds)
 	return highlighted
 }
 

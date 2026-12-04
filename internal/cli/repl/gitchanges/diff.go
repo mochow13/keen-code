@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	udiff "github.com/aymanbagabas/go-udiff"
+	"github.com/mochow13/keen-code/internal/linediff"
 )
 
 const (
@@ -119,34 +119,20 @@ func (r *Repo) diskContent(f File, limit int64) ([]byte, int64, error) {
 }
 
 func buildHunks(d *Diff, oldContent, newContent string) {
-	edits := udiff.Lines(oldContent, newContent)
-	unified, err := udiff.ToUnifiedDiff("old", "new", oldContent, edits, diffContext)
-	if err != nil {
-		return
-	}
 	oldLines := splitLines(oldContent)
 	prevEnd := 0
-	for _, uh := range unified.Hunks {
-		h := Hunk{OldStart: uh.FromLine, NewStart: uh.ToLine}
-		oldLine, newLine := uh.FromLine, uh.ToLine
-		for _, l := range uh.Lines {
-			text := strings.TrimRight(l.Content, "\r\n")
+	for _, lh := range linediff.Compute(oldContent, newContent, diffContext) {
+		h := Hunk{OldStart: lh.OldStart, OldCount: lh.OldCount, NewStart: lh.NewStart, NewCount: lh.NewCount}
+		h.Lines = make([]Line, len(lh.Lines))
+		for i, l := range lh.Lines {
+			kind := LineContext
 			switch l.Kind {
-			case udiff.Delete:
-				h.Lines = append(h.Lines, Line{Kind: LineRemoved, Old: oldLine, Text: text})
-				oldLine++
-				h.OldCount++
-			case udiff.Insert:
-				h.Lines = append(h.Lines, Line{Kind: LineAdded, New: newLine, Text: text})
-				newLine++
-				h.NewCount++
-			default:
-				h.Lines = append(h.Lines, Line{Kind: LineContext, Old: oldLine, New: newLine, Text: text})
-				oldLine++
-				newLine++
-				h.OldCount++
-				h.NewCount++
+			case linediff.Delete:
+				kind = LineRemoved
+			case linediff.Insert:
+				kind = LineAdded
 			}
+			h.Lines[i] = Line{Kind: kind, Old: l.Old, New: l.New, Text: strings.TrimRight(l.Text, "\r")}
 		}
 		h.GapBefore = max(h.OldStart-1-prevEnd, 0)
 		h.Function = functionContext(oldLines, h.OldStart-1)
