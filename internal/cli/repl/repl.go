@@ -279,9 +279,9 @@ func initialModel(ctx *replContext, lifecycleCtx context.Context, agentCore agen
 	}
 
 	output := reploutput.NewOutputBuilder(defaultWidth, ctx.workingDir)
-	var lastSession *session.Summary
-	if summaries, err := sessions.List(); err == nil && len(summaries) > 0 {
-		lastSession = &summaries[0]
+	lastSession, err := sessions.Latest()
+	if err != nil {
+		lastSession = nil
 	}
 
 	vp := viewport.New(viewport.WithWidth(defaultWidth), viewport.WithHeight(defaultViewportHeight))

@@ -221,6 +221,13 @@ func (s *Session) List() ([]session.Summary, error) {
 	return s.store.List()
 }
 
+func (s *Session) Latest() (*session.Summary, error) {
+	if s == nil || s.store == nil {
+		return nil, nil
+	}
+	return s.store.Latest()
+}
+
 func (s *Session) Load(summary session.Summary) (*session.LoadedSession, error) {
 	if s == nil || s.store == nil {
 		return nil, nil

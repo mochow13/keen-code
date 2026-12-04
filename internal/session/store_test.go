@@ -338,3 +338,45 @@ func TestPruneExpiredRemovesOnlyExpiredSessions(t *testing.T) {
 		t.Fatalf("current session removed: %v", err)
 	}
 }
+
+func TestStoreLatestMatchesListWithoutParsingOlderTranscripts(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("HOME", tmp)
+	store, err := NewStore(filepath.Join(tmp, "project"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.Latest(); err != nil || got != nil {
+		t.Fatalf("Latest() on empty store = %#v, %v", got, err)
+	}
+
+	older, err := store.Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer, err := store.Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, s := range []*Session{older, newer} {
+		if err := store.Append(s, Event{Kind: KindUserMessage, UserMessage: &MessagePayload{Content: s.ID}}); err != nil {
+			t.Fatal(err)
+		}
+		stamp := time.Now().Add(time.Duration(i-2) * time.Hour)
+		if err := os.Chtimes(s.TranscriptPath, stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A corrupt older transcript must not be read when a newer one exists.
+	if err := os.Chmod(older.TranscriptPath, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	latest, err := store.Latest()
+	if err != nil {
+		t.Fatalf("Latest() error = %v", err)
+	}
+	if latest == nil || latest.ID != newer.ID || latest.LastUserMessage != newer.ID {
+		t.Fatalf("Latest() = %#v, want session %s", latest, newer.ID)
+	}
+}
