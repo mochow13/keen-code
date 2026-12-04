@@ -1,0 +1,407 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="The terminal coding agent that runs each task on the model you chose for it. Works with 11 providers, keeps context lean, and runs up to ten subagents in parallel.">
+      
+      
+      
+        <link rel="canonical" href="https://mochow13.github.io/keen-code/index.html">
+      
+      
+      
+        <link rel="next" href="about.html">
+      
+      
+        
+      
+      
+      <link rel="icon" href="assets/keen-code.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Keen Code - Keen Code</title>
+      
+    
+    
+      <link rel="stylesheet" href="assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="extra.css">
+    
+    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+  
+
+
+  
+  
+
+<script id="__analytics">function __md_analytics(){function e(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],e("js",new Date),e("config","G-1BLBXTQNSW"),document.addEventListener("DOMContentLoaded",(function(){document.forms.search&&document.forms.search.query.addEventListener("blur",(function(){this.value&&e("event","search",{search_term:this.value})}));document$.subscribe((function(){var t=document.forms.feedback;if(void 0!==t)for(var a of t.querySelectorAll("[type=submit]"))a.addEventListener("click",(function(a){a.preventDefault();var n=document.location.pathname,d=this.getAttribute("data-md-value");e("event","feedback",{page:n,data:d}),t.firstElementChild.disabled=!0;var r=t.querySelector(".md-feedback__note [data-md-value='"+d+"']");r&&(r.hidden=!1)})),t.hidden=!1})),location$.subscribe((function(t){e("config","G-1BLBXTQNSW",{page_path:t.pathname})}))}));var t=document.createElement("script");t.async=!0,t.src="https://www.googletagmanager.com/gtag/js?id=G-1BLBXTQNSW",document.getElementById("__analytics").insertAdjacentElement("afterEnd",t)}</script>
+  
+    <script>"undefined"!=typeof __md_analytics&&__md_analytics()</script>
+  
+
+    
+    
+  
+  <link rel="stylesheet" href="home.css">
+
+  
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Keen Code" />
+<meta property="og:description" content="The terminal coding agent that runs each task on the model you chose for it. Works with 11 providers, keeps context lean, and runs up to ten subagents in parallel." />
+<meta property="og:image" content="https://mochow13.github.io/keen-code/assets/images/social/index.png" />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:url" content="https://mochow13.github.io/keen-code/index.html" />
+<meta property="twitter:card" content="summary_large_image" />
+<meta property="twitter:title" content="Keen Code" />
+<meta property="twitter:description" content="The terminal coding agent that runs each task on the model you chose for it. Works with 11 providers, keeps context lean, and runs up to ten subagents in parallel." />
+<meta property="twitter:image" content="https://mochow13.github.io/keen-code/assets/images/social/index.png" />
+</head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="index.html" title="Keen Code" class="md-header__button md-logo" aria-label="Keen Code" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Keen Code
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Keen Code
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.3 16-.7-2h-3.2l-.7 2H7.8L11 7h2l3.2 9zM20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12zm-9.15 3.96h2.3L12 9z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="black" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="indigo"  aria-label="Switch to system preference"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mochow13/keen-code" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mochow13/keen-code
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+
+<div class="kh" data-version="0.75.0">
+  <nav class="nav" aria-label="Main">
+    <a class="logo" href="index.html" aria-label="Keen Code home">keen<i></i></a>
+    <div class="links"><a href="about.html">Docs</a><a href="blog/index.html">Blog</a></div>
+    <a class="btn" href="https://github.com/mochow13/keen-code">★ GitHub</a>
+  </nav>
+
+  <section class="band hero"><div class="wrap">
+    <h1>The coding agent that runs each task on the model you chose for it.</h1>
+    <p class="lede">Assign a model to simple, standard and complex work. Keen runs in your terminal, works with 11 providers, and switches to your model when a new task starts or the work gets harder.</p>
+    <div class="ctas"><a class="btn solid" href="#install">Get started</a><a class="more" href="TOUR.html">Take the tour →</a></div>
+  </div></section>
+
+  <section class="term-band"><div class="wrap">
+    <div class="term" aria-label="Replay of a sample Keen session">
+      <div class="bar"><b></b><b></b><b></b><span>keen — ~/shop-api</span><em>sample session</em></div>
+      <div class="repl">
+        <div class="vp" id="kh-vp"><div id="kh-vpin"></div></div>
+        <div class="status" id="kh-status"></div>
+        <div class="irule"></div>
+        <div class="inp" id="kh-inp"></div>
+        <div class="irule"></div>
+        <div class="meta"><div id="kh-m1"></div><div id="kh-m2"></div></div>
+      </div>
+    </div>
+  </div></section>
+
+  <section class="band install" id="install"><div class="wrap">
+    <h2>Install in one line.</h2>
+    <div class="pill"><code id="kh-curl">curl -fsSL https://raw.githubusercontent.com/mochow13/keen-code/main/scripts/install.sh | bash</code><button class="btn" type="button" data-copy="kh-curl">Copy</button></div>
+    <p class="alt">Or with npm</p>
+    <div class="pill small"><code id="kh-npm">npm install -g keen-code</code><button class="btn" type="button" data-copy="kh-npm">Copy</button></div>
+    <p class="then">Then run <span class="mono">keen</span> inside your project. <a class="more" href="about.html#install-keen-code">Setup guide →</a></p>
+  </div></section>
+
+  <section class="band" id="router"><div class="wrap split">
+    <div>
+      <h2>Stop spending flagship tokens on trivial questions.</h2>
+      <p class="lede">Use <span class="mono">/model router</span> to choose a model for simple, standard and complex work. Jev classifies each turn, and Keen switches to the model you set when a new task starts or the work moves up a tier.</p>
+      <a class="more" href="docs/jev-classifier.html">How the router works →</a>
+    </div>
+    <div>
+      <div class="incoming" id="kh-incoming"></div>
+      <div class="lanes" id="kh-lanes"></div>
+      <p class="note">Example setup. You pick the model for each tier.</p>
+    </div>
+  </div></section>
+
+  <section class="band" id="agents"><div class="wrap split">
+    <div class="fan" id="kh-fan">
+      <div class="node"><span class="p">▶</span> harden checkout before the release</div>
+      <div class="subs" id="kh-subs"></div>
+      <div class="node merge" id="kh-merge"><span class="ok">✓</span> Delegate → 4 tasks · 4 completed</div>
+    </div>
+    <div>
+      <h2>One prompt. Up to ten agents.</h2>
+      <p class="lede">Hand off bounded tasks with <span class="mono">delegate_task</span>. Subagents research, implement and review in parallel, each with its own context, and Keen merges what they report back.</p>
+      <a class="more" href="docs/multi-agent-orchestration.html">Multi-agent orchestration →</a>
+    </div>
+  </div></section>
+
+  <section class="band" id="features"><div class="wrap">
+    <h2>Everything else, built in.</h2>
+    <div class="bento">
+      <a class="bc" href="docs/skill-driven-mcp-impl.html"><h3>Skill-driven MCP</h3><p>Each MCP server becomes an mcp:&lt;server&gt; skill. Tool schemas load only when the agent needs them.</p><div class="chips"><span>mcp:github</span><span>mcp:linear</span><span>mcp:postgres</span></div></a>
+      <a class="bc" href="docs/permission-system.html"><h3>Permission guards</h3><p>Every file operation passes working-directory and sensitive-path checks. The agent asks before it acts.</p><div class="mini"><span class="secb">Permission Required</span>
+<span class="mutd">Tool:     </span><span class="dim">write_file</span>
+<span class="secb">▶ Allow</span></div></a>
+      <a class="bc" href="docs/turn-memory.html"><h3>Turn memory</h3><p>Compact summaries carry over between turns instead of raw tool traces, so context stays small.</p><div class="shrink"><span>raw tool trace</span><i></i><span>turn memory</span><i class="s"></i></div></a>
+      <a class="bc" href="docs/changes-panel.html"><h3>Changes panel</h3><p>See every file the agent touched, with its diff, right inside the REPL.</p><div class="mini"><span class="acc">●</span> internal/api/search.go       <span class="add">+8</span> <span class="del">−1</span>
+<span class="acc">●</span> internal/api/search_test.go  <span class="add">+7</span></div></a>
+      <a class="bc" href="docs/tools.html"><h3>Built-in tools</h3><p>Read, write, hash-anchored edits, glob, grep, bash and web fetch, plus todos and delegation.</p><div class="chips"><span>Read</span><span>Edit</span><span>Search</span><span>Run</span></div></a>
+      <a class="bc" href="docs/skills-system.html"><h3>Skills, memory and sessions</h3><p>Custom slash commands run specialised subagents. Memory persists across sessions, and /resume picks up where you left off.</p><div class="chips"><span>/review</span><span>/compact</span><span>/resume</span></div></a>
+    </div>
+  </div></section>
+
+  <section class="cta">
+    <h2>Install it. Give it a real task.</h2>
+    <div class="ctas"><a class="btn solid" href="#install">Get started</a><a class="btn" href="https://github.com/mochow13/keen-code">★ Star on GitHub</a></div>
+  </section>
+
+  <footer class="foot">
+    <span class="mono ver">✦ keen v0.75.0</span>
+    <a href="about.html">Docs</a><a href="TOUR.html">Tour</a><a href="blog/index.html">Blog</a><a href="ROADMAP.html">Roadmap</a><a href="CONTRIBUTING.html">Contributing</a><a href="CHANGELOG.html">Changelog</a>
+    <span class="sp">MIT licensed</span>
+  </footer>
+</div>
+
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+  
+
+
+
+  
+  
+
+
+  <h1>Home</h1>
+
+
+
+
+
+
+
+
+
+  
+  
+
+
+
+  
+
+
+  
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["navigation.sections", "navigation.indexes", "navigation.top", "search.highlight", "search.suggest", "content.code.copy"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+  
+      <script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="extra.js"></script>
+      
+    
+  <script src="home.js"></script>
+
+  </body>
+</html>
