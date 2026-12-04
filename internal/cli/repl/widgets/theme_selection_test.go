@@ -52,10 +52,10 @@ func TestThemeSelectionEnterAndEsc(t *testing.T) {
 
 func TestThemeSelectionViewListsOptions(t *testing.T) {
 	sel := NewThemeSelection("default")
-	view := sel.View(80)
-	for _, opt := range []string{"Default (Indigo)", "Claude Code", "Dracula", "Tokyo Night", "Catppuccin", "GitHub", "Nord", "Atom One", "Monochrome"} {
-		if !strings.Contains(view, opt) {
-			t.Fatalf("view missing %q", opt)
+	for i, opt := range sel.Options {
+		sel.Cursor = i
+		if view := sel.View(80); !strings.Contains(view, opt.Label) {
+			t.Fatalf("view with cursor on %q missing its label", opt.Name)
 		}
 	}
 }
