@@ -105,6 +105,7 @@ func NewClient(cfg *config.ResolvedConfig) (LLMClient, error) {
 		return NewOpenAICompatibleClient(&providerconfig.ClientConfig{
 			Provider:            providerconfig.Provider(cfg.Provider),
 			APIKey:              cfg.APIKey,
+			APIKeyHelper:        cfg.APIKeyHelper,
 			Model:               cfg.Model,
 			ThinkingEffort:      cfg.ThinkingEffort,
 			BaseURL:             cfg.BaseURL,
@@ -156,6 +157,7 @@ func NewClient(cfg *config.ResolvedConfig) (LLMClient, error) {
 		return NewOpenAICompatibleClient(&providerconfig.ClientConfig{
 			Provider:            providerconfig.Provider(cfg.Provider),
 			APIKey:              cfg.APIKey,
+			APIKeyHelper:        cfg.APIKeyHelper,
 			Model:               cfg.Model,
 			ThinkingEffort:      cfg.ThinkingEffort,
 			BaseURL:             cfg.BaseURL,

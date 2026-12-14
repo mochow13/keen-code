@@ -87,10 +87,16 @@ func NewOpenAICompatibleClient(cfg *providerconfig.ClientConfig) (*OpenAICompati
 		}
 	}
 
-	client := openai.NewClient(
+	opts := []option.RequestOption{
 		option.WithAPIKey(cfg.APIKey),
 		option.WithBaseURL(baseURL),
-	)
+	}
+	if cfg.APIKeyHelper != "" {
+		resolver := config.NewAPIKeyResolver(string(cfg.Provider), cfg.APIKeyHelper)
+		opts = append(opts, option.WithMiddleware(apiKeyRefreshMiddleware(resolver, setBearerAPIKey)))
+	}
+
+	client := openai.NewClient(opts...)
 
 	c := &OpenAICompatibleClient{
 		provider:                cfg.Provider,
