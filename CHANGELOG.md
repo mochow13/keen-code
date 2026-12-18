@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.76.0] - 2026-12-18
+## [0.77.0] - 2026-12-18
 
+### Changed
+- Refresh the OpenCode Go model registry with DeepSeek V4.1 Flash 1214 Fast, Muse Ember 1.1, and SubQ Savant 1.4 Free, and remove retired Hy3, Hy4 preview, and Muse Spark Contributor models.
+
+## [0.76.0] - 2026-12-18
 ### Added
 - Add GPT-6.3 Astra to the OpenAI provider registry.
 - Add TypeSafe Jev 1.16 and Liquid AI D1.2/D1.3 models to the decision model registry.
@@ -1268,7 +1272,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GoReleaser config for cross-platform binary distribution
 - npm wrapper package for installation via `npm install -g keen-code`
 
-[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.76.0...HEAD
+[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.77.0...HEAD
+[0.77.0]: https://github.com/mochow13/keen-code/compare/v0.76.0...v0.77.0
 [0.76.0]: https://github.com/mochow13/keen-code/compare/v0.75.0...v0.76.0
 [0.75.0]: https://github.com/mochow13/keen-code/compare/v0.74.0...v0.75.0
 [0.74.0]: https://github.com/mochow13/keen-code/compare/v0.73.0...v0.74.0

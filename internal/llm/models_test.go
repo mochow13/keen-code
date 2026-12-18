@@ -170,7 +170,7 @@ func TestNewClient_Gemini(t *testing.T) {
 func TestNewClient_OpenCodeGoOpenAICompatibleModel(t *testing.T) {
 	cfg := &config.ResolvedConfig{
 		Provider:       config.ProviderOpenCodeGo,
-		Model:          "hy3",
+		Model:          "deepseek-v4.1-flash-fast",
 		APIKey:         "test-api-key",
 		ThinkingEffort: "low",
 	}
@@ -187,14 +187,14 @@ func TestNewClient_OpenCodeGoOpenAICompatibleModel(t *testing.T) {
 	if oaiClient.provider != providerconfig.Provider(config.ProviderOpenCodeGo) {
 		t.Fatalf("expected provider opencode-go, got %s", oaiClient.provider)
 	}
-	if oaiClient.model != "hy3" {
-		t.Fatalf("expected model hy3, got %s", oaiClient.model)
+	if oaiClient.model != "deepseek-v4.1-flash-fast" {
+		t.Fatalf("expected model deepseek-v4.1-flash-fast, got %s", oaiClient.model)
 	}
 	if oaiClient.thinkingEffort != "low" {
 		t.Fatalf("expected thinking effort low, got %q", oaiClient.thinkingEffort)
 	}
-	if oaiClient.contextWindowTokenCount != 256000 {
-		t.Fatalf("expected context window 256000, got %d", oaiClient.contextWindowTokenCount)
+	if oaiClient.contextWindowTokenCount != 1000000 {
+		t.Fatalf("expected context window 1000000, got %d", oaiClient.contextWindowTokenCount)
 	}
 }
 
