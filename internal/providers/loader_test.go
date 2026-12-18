@@ -253,8 +253,35 @@ func TestModel_ThinkingEffortsLoadFromYAML(t *testing.T) {
 	if !ok {
 		t.Fatal("expected to find opencode-go provider")
 	}
-	if len(opencode.Models) != 31 {
-		t.Fatalf("expected 31 opencode-go models, got %d", len(opencode.Models))
+	if len(opencode.Models) != 30 {
+		t.Fatalf("expected 30 opencode-go models, got %d", len(opencode.Models))
+	}
+
+	for _, tt := range []struct {
+		id      string
+		name    string
+		context int
+		efforts []string
+	}{
+		{"deepseek-v4.1-flash-fast", "DeepSeek V4.1 Flash 1214 Fast", 1000000, []string{"low", "high", "max"}},
+		{"muse-ember-1.1", "Muse Ember 1.1", 1048576, []string{"minimal", "low", "medium", "high", "xhigh", "max"}},
+		{"subq-savant-1.4-free", "SubQ Savant 1.4 Free", 4194304, []string{"low", "high", "max"}},
+	} {
+		t.Run(tt.id, func(t *testing.T) {
+			model, ok := reg.GetModel("opencode-go", tt.id)
+			if !ok {
+				t.Fatalf("expected to find opencode-go/%s", tt.id)
+			}
+			if model.Name != tt.name || model.ContextWindow != tt.context || !slices.Equal(model.ThinkingEfforts, tt.efforts) {
+				t.Errorf("unexpected model metadata: %+v", model)
+			}
+		})
+	}
+
+	for _, id := range []string{"hy3", "hy4-preview", "muse-spark-1.2-contributor", "muse-spark-1.3-contributor"} {
+		if _, ok := reg.GetModel("opencode-go", id); ok {
+			t.Errorf("expected retired model opencode-go/%s to be absent", id)
+		}
 	}
 
 	haiku, haikuOK := reg.GetModel("opencode-go", "claude-haiku-5-5")
