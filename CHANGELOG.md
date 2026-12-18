@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.76.0] - 2026-12-18
+
+### Added
+- Add GPT-6.3 Astra to the OpenAI provider registry.
+- Add TypeSafe Jev 1.16 and Liquid AI D1.2/D1.3 models to the decision model registry.
+
+### Changed
+- Drop the deprecated Liquid `d1`, `d1-ultra`, and `d1:free` decision models in favor of D1.2 and D1.3.
+- Lead the docs site landing page with harness positioning and align the meta description with the hero.
+- Update the Go toolchain to patched Go 1.26.12 and bump `golang.org/x/*` dependencies so the vulnerability check passes.
+
+### Fixed
+- Refresh API keys for OpenAI-compatible providers after a 401, so a rotated key is picked up instead of failing the request.
+
 ## [0.75.0] - 2026-12-05
 
 ### Added
@@ -1254,7 +1268,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GoReleaser config for cross-platform binary distribution
 - npm wrapper package for installation via `npm install -g keen-code`
 
-[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.75.0...HEAD
+[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.76.0...HEAD
+[0.76.0]: https://github.com/mochow13/keen-code/compare/v0.75.0...v0.76.0
 [0.75.0]: https://github.com/mochow13/keen-code/compare/v0.74.0...v0.75.0
 [0.74.0]: https://github.com/mochow13/keen-code/compare/v0.73.0...v0.74.0
 [0.73.0]: https://github.com/mochow13/keen-code/compare/v0.72.0...v0.73.0
