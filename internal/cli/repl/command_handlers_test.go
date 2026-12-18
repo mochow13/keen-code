@@ -338,11 +338,11 @@ func TestHandleEnterKey_DecisionShowsStatus(t *testing.T) {
 
 	m = newTestModel()
 	m.ctx.globalCfg = config.DefaultGlobalConfig()
-	m.ctx.globalCfg.Decision = &config.DecisionConfig{ActiveProvider: "liquid", ActiveModel: "d1"}
+	m.ctx.globalCfg.Decision = &config.DecisionConfig{ActiveProvider: "liquid", ActiveModel: "d1.2"}
 	m.ctx.globalCfg.Router = &config.RouterConfig{Enabled: true}
 	updated = m.handleDecisionCommand()
 	out := ansi.Strip(updated.output.Join())
-	if !strings.Contains(out, "liquid / d1 (enabled)") {
+	if !strings.Contains(out, "liquid / d1.2 (enabled)") {
 		t.Fatalf("output = %q", out)
 	}
 }

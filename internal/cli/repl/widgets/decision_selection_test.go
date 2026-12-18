@@ -43,7 +43,7 @@ func TestDecisionSelectionConfiguresProviderModelAndKey(t *testing.T) {
 	}
 
 	m, _ = m.Update(enterKey())
-	if m.SelectedModel != "d1-ultra" || m.Step != StepAPIKey {
+	if m.SelectedModel != "d1.3-ultra" || m.Step != StepAPIKey {
 		t.Fatalf("model = %q, step = %v", m.SelectedModel, m.Step)
 	}
 
@@ -55,7 +55,7 @@ func TestDecisionSelectionConfiguresProviderModelAndKey(t *testing.T) {
 	if !IsComplete(cmd()) {
 		t.Fatal("expected completion message")
 	}
-	if completedProvider != "liquid" || completedModel != "d1-ultra" {
+	if completedProvider != "liquid" || completedModel != "d1.3-ultra" {
 		t.Fatalf("onComplete = %s/%s", completedProvider, completedModel)
 	}
 
@@ -63,7 +63,7 @@ func TestDecisionSelectionConfiguresProviderModelAndKey(t *testing.T) {
 	if decisionCfg == nil {
 		t.Fatalf("decision config = %#v", decisionCfg)
 	}
-	if decisionCfg.ActiveProvider != "liquid" || decisionCfg.ActiveModel != "d1-ultra" {
+	if decisionCfg.ActiveProvider != "liquid" || decisionCfg.ActiveModel != "d1.3-ultra" {
 		t.Fatalf("active = %s/%s", decisionCfg.ActiveProvider, decisionCfg.ActiveModel)
 	}
 	if got := decisionCfg.Providers["liquid"].APIKey; got != "liquid_test-key" {

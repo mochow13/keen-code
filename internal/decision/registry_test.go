@@ -32,11 +32,11 @@ func TestLoadRegistry(t *testing.T) {
 	if !ok || provider.Name != "Liquid AI" {
 		t.Fatalf("provider = %#v, found = %t", provider, ok)
 	}
-	model, ok = registry.GetModel("liquid", "d1-ultra")
-	if !ok || model.Name != "D1 Ultra" {
+	model, ok = registry.GetModel("liquid", "d1.3-ultra")
+	if !ok || model.Name != "D1.3 Ultra" {
 		t.Fatalf("model = %#v, found = %t", model, ok)
 	}
-	if _, ok := registry.GetModel("liquid", "d1"); !ok {
+	if _, ok := registry.GetModel("liquid", "d1.2"); !ok {
 		t.Fatal("existing Liquid model should remain supported")
 	}
 }

@@ -32,7 +32,7 @@ func TestFactoryEvaluate(t *testing.T) {
 			t.Fatalf("authorization = %q", r.Header.Get("Authorization"))
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"model":   "d1",
+			"model":   "d1.2",
 			"answers": map[string]any{"is_complaint": map[string]any{"type": "noul", "noul": 0.99}},
 			"usage":   map[string]int{"input_tokens": 84, "output_tokens": 0},
 		})
@@ -48,7 +48,7 @@ func TestFactoryEvaluate(t *testing.T) {
 	}
 
 	response, err := evaluator.Evaluate(context.Background(), decision.Request{
-		Model: "d1",
+		Model: "d1.2",
 		State: json.RawMessage(`"I have been waiting three weeks for my order."`),
 		Questions: map[string]decision.Question{
 			"is_complaint": {Type: decision.QuestionNoul, Instructions: "Is this message a complaint from the customer?"},
