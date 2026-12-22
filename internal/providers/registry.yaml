@@ -2,6 +2,14 @@ providers:
   - id: anthropic
     name: Anthropic
     models:
+      - id: claude-opus-5-6
+        name: Claude Opus 5.6
+        context_window: 1000000
+        thinking_efforts: ["low", "medium", "high", "xhigh", "max"]
+      - id: claude-sonnet-5-6
+        name: Claude Sonnet 5.6
+        context_window: 1000000
+        thinking_efforts: ["low", "medium", "high", "xhigh", "max"]
       - id: claude-sonnet-5-5
         name: Claude Sonnet 5.5
         context_window: 1000000
@@ -57,6 +65,14 @@ providers:
   - id: amazon-bedrock
     name: Amazon Bedrock
     models:
+      - id: global.anthropic.claude-opus-5-6
+        name: Claude Opus 5.6
+        context_window: 1000000
+        thinking_efforts: ["low", "medium", "high", "xhigh", "max"]
+      - id: global.anthropic.claude-sonnet-5-6
+        name: Claude Sonnet 5.6
+        context_window: 1000000
+        thinking_efforts: ["low", "medium", "high", "xhigh", "max"]
       - id: global.anthropic.claude-sonnet-5-5
         name: Claude Sonnet 5.5
         context_window: 1000000

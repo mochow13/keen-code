@@ -924,6 +924,20 @@ func TestAnthropicThinkingParams_Modes(t *testing.T) {
 	}
 }
 
+func TestAnthropicThinkingParamsForClaude56DisabledMapsToLow(t *testing.T) {
+	for _, model := range []string{"claude-opus-5-6", "claude-sonnet-5-6"} {
+		thinking, outCfg, _ := anthropicThinkingParamsForModel(
+			providerconfig.Provider(config.ProviderAnthropic), model, "disabled",
+		)
+		if thinking.OfDisabled != nil {
+			t.Errorf("model %s: expected disabled thinking to be mapped away", model)
+		}
+		if thinking.OfAdaptive == nil || string(outCfg.Effort) != "low" {
+			t.Errorf("model %s: expected adaptive thinking at low effort, got effort %q", model, outCfg.Effort)
+		}
+	}
+}
+
 func TestAnthropicThinkingParamsForMiniMaxM3(t *testing.T) {
 	models := []struct {
 		provider providerconfig.Provider
