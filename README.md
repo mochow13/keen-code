@@ -13,13 +13,32 @@
 
 </div>
 
-**Keen Code** is a terminal-based AI coding agent like Claude Code or Codex CLI. Written in Go, it is simpler, lighter, minimalistic but useful coding agent for typical software engineering tasks. It supports multiple providers, skills, MCPs, subagents with multi-agent orchestration, and more.
+**Keen Code is the terminal coding agent that treats context as a budget.**
 
-Keen Code is highly opinionated. It avoids features that are not necessarily needed or useful for a regular software engineer. It tries to avoid unnecessary complexity and attempts to keep the agent harness as simple as possible.
+Most coding agents keep resending everything: every file read, every grep result, every MCP tool schema, turn after turn. You pay for that twice — in tokens and in signal-to-noise. Keen is built around the opposite default: keep what the model needs for the next decision, drop or defer the rest, and let you opt back into full retention when a task needs it.
 
-From requirements to implementation, Keen Code was engineered using a wide range of coding agents and agentic IDEs. By far, AI coding agents are the most ubiquitous use case in the era of AI agents. One of the goals of the project is to showcase how coding agents can be used to develop coding agents themselves. This is why most prompts and output docs are saved as markdown files in the [`.ai-interactions`](.ai-interactions/) directory. 
+Keen Code is open source (MIT), written in Go as a single binary, and works with your own keys across Anthropic, OpenAI/Codex, Gemini, DeepSeek, Kimi, GLM, MiniMax, Bedrock and more — including the cheaper models where context waste hurts most.
 
-Keen Code is also an experiment to play with the *new way of working* where engineers work with AI agents to develop software. In this setting, engineers are sometimes referred to as "orchestrators".
+### Why Keen
+
+- **It forgets tool output on purpose.** Within a turn the model sees full tool results. Across turns, Keen keeps a bounded `TurnMemory` summary — what ran, with what inputs, and whether it succeeded — instead of raw output. Run `/tool-history full` when you want everything retained. See [How Keen Handles Context](#how-keen-handles-context).
+- **MCP servers without the schema bloat.** Each connected MCP server becomes an ordinary skill (`mcp:<server>`); tool tables and JSON schemas load on demand instead of sitting in every prompt. Connect servers, pay for their tools when you use them.
+- **The right model for the turn.** An optional task classifier (Jev) labels each prompt simple, standard or complex, and `/model router` routes it to the model you configured for that tier — flagship tokens for hard problems, cheap models for trivial ones.
+- **Edits that cannot drift.** `read_file` anchors every line as `N:HASH|`; `edit_file` validates a multi-op edit against one file snapshot and rejects stale anchors instead of editing content that has moved.
+- **A second model watching the first.** `/adversary` runs a separately configured model as an adversarial critic of the main agent's work.
+- **Built by agents, in the open.** Keen was engineered by coding agents under human direction, and the prompts, specs and plans are saved in [`.ai-interactions`](.ai-interactions/) — you can read exactly how it was made.
+
+### Quick start
+
+```bash
+npm install -g keen-code   # or: curl -fsSL https://raw.githubusercontent.com/mochow13/keen-code/main/scripts/install.sh | bash
+cd your-project
+keen
+```
+
+Pick a provider and model with `/model` (bring your own API key, or sign in with ChatGPT/Codex OAuth), then ask for something real. `npx keen-code` also works without a global install. Full install options are under [Install Keen Code](#install-keen-code).
+
+Keen is deliberately opinionated: a lean set of 12 built-in tools, skills, subagents and MCP for extension, and no feature that does not earn its place in the context window. If you want an IDE-grade plugin ecosystem, Keen will feel thin — that is the point.
 
 <div align="center">
   <img src="./assets/demo.gif" alt="Keen Code demo" width="1200"/>
@@ -27,22 +46,24 @@ Keen Code is also an experiment to play with the *new way of working* where engi
 
 ## Table of Contents
 
+- [Why Keen](#why-keen)
+- [Quick start](#quick-start)
 - [Features](#features)
-- [Development Philosophy](#development-philosophy)
-- [Development Cycle Example](#development-cycle-example)
+- [How Keen Handles Context](#how-keen-handles-context)
 - [Install Keen Code](#install-keen-code)
   - [Install with script](#install-with-script)
   - [Install with npm](#install-with-npm)
 - [Run Keen](#run-keen)
 - [Supported Providers](#supported-providers)
 - [Built-in Tools](#built-in-tools)
-- [How Keen Handles Context](#how-keen-handles-context)
+- [Development Philosophy](#development-philosophy)
+- [Development Cycle Example](#development-cycle-example)
 - [Further Reading](#further-reading)
 
 
 ## Features
 
-- **Multi-provider** — Anthropic, OpenAI, Codex (via OAuth), Gemini, DeepSeek, Kimi, GLM, MiniMax, OpenCode Go, Yolo-Auto, and Amazon Bedrock. Switch with `/model`. More providers will be added in the future.
+- **Multi-provider** — Anthropic, OpenAI, Codex (via OAuth), Gemini, DeepSeek, Kimi, GLM, MiniMax, OpenCode Go, Yolo-Auto, and Amazon Bedrock and any OpenAI-compatible endpoint. Switch with `/model`.
 - **12 built-in tools** — `read_file`, `write_file`, `edit_file`, `memory_write`, `glob`, `grep`, `bash`, `web_fetch`, `ask_user`, `todo_write`, `delegate_task`, and `call_mcp_tool`. Core coding tools stay deliberately lean.
 - **Hashline editing** — `read_file` prefixes every line with an `N:HASH|` anchor (line number + 3-character FNV-1a hash of the line), and `edit_file` applies a multi-op `ops[]` array validated against one file snapshot, atomically — stale anchors are rejected instead of editing drifted content. Inspired by [pi-hashline-edit](https://pi.dev/packages/pi-hashline-edit).
 - **MCP (Model Context Protocol)** — Connect external tool providers from `~/.keen/mcp/configs.json` (or a file selected with `--mcp-config <file_path>`) over streamable HTTP or stdio, with `none`, `api_key`, or browser-based `oauth` auth. Connect and inspect servers with `/mcp`. See [docs/mcp-servers.md](docs/mcp-servers.md).
@@ -50,6 +71,7 @@ Keen Code is also an experiment to play with the *new way of working* where engi
 - **Skills system** — User-defined skills discovered from project and home directories (`.agents/skills`, `.keen/skills`, `.claude/skills`), activated as slash commands and managed with `/skills`. Bundled `commit` and `review` utility skills ship out of the box. See [docs/skills-system.md](docs/skills-system.md).
 - **Subagents** — Define focused profiles as markdown files in `.agents/agents/` (project or home) with their own provider, model, thinking effort, and permissions. The main agent delegates up to 10 bounded tasks in parallel with `delegate_task`. See [docs/subagents.md](docs/subagents.md).
 - **Persistent memory** — Global (`~/.keen/memory/global/MEMORY.md`) and project (`.keen/memory/MEMORY.md`) markdown files are loaded into the system prompt every session; the agent can save durable context with `memory_write`. Manage with `/memory`. See [docs/memory.md](docs/memory.md).
+- **Smart model routing** — An optional Jev task classifier labels each turn simple, standard or complex; `/model router` sends it to the provider/model/thinking effort you configured for that tier, so trivial prompts do not burn flagship tokens. See [docs/jev-classifier.md](docs/jev-classifier.md).
 - **Thinking mode** — Extended reasoning for complex tasks. Use `/thinking` to change the thinking effort level for the current model. All models that support thinking can be configured.
 - **Session management** — Persistent sessions with resume capability.
 - **Context compaction** — Summarize the conversation into a smaller continuation context with `/compact`, or let Keen compact automatically when the context approaches the model's budget. See [docs/compaction.md](docs/compaction.md).
@@ -191,6 +213,7 @@ Both flags accept relative or absolute paths and work independently. They replac
 - OpenCode Go
 - Yolo-Auto
 - Amazon Bedrock
+- Any OpenAI-compatible endpoint (config-file setup, e.g. OpenRouter)
 
 > Use `/model` to switch providers. The ChatGPT/Codex option opens a browser-based OpenAI sign-in flow and stores OAuth credentials in `~/.keen/auth.json`.
 
