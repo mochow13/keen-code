@@ -554,10 +554,10 @@ func anthropicThinkingParams(effort string) (anthropic.ThinkingConfigParamUnion,
 	switch effort {
 	case "low", "medium", "high", "xhigh", "max":
 		return anthropic.ThinkingConfigParamUnion{
-			OfAdaptive: &anthropic.ThinkingConfigAdaptiveParam{},
-		}, anthropic.OutputConfigParam{
-			Effort: anthropic.OutputConfigEffort(effort),
-		}, anthropicMaxTokens
+				OfAdaptive: &anthropic.ThinkingConfigAdaptiveParam{},
+			}, anthropic.OutputConfigParam{
+				Effort: anthropic.OutputConfigEffort(effort),
+			}, anthropicMaxTokens
 	case "adaptive":
 		return anthropic.ThinkingConfigParamUnion{
 			OfAdaptive: &anthropic.ThinkingConfigAdaptiveParam{},
