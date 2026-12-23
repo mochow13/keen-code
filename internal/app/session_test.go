@@ -18,16 +18,18 @@ type testAgent struct {
 	sessionID string
 	input     string
 	messages  []agentcore.Message
+	steering  <-chan string
 }
 
 func (a *testAgent) FormatUserMessage(content string) string {
 	return "formatted: " + content
 }
 
-func (a *testAgent) Submit(ctx context.Context, sessionID, input string) (<-chan agentcore.StreamEvent, error) {
+func (a *testAgent) Submit(ctx context.Context, sessionID, input string, steering <-chan string) (<-chan agentcore.StreamEvent, error) {
 	a.ctx = ctx
 	a.sessionID = sessionID
 	a.input = input
+	a.steering = steering
 	if a.submitErr != nil {
 		return nil, a.submitErr
 	}
@@ -152,5 +154,36 @@ func TestSessionPersistsCompactionAndResumeRestoresConversation(t *testing.T) {
 	}
 	if len(agent.messages) != 1 || agent.messages[0].Content != "summary" {
 		t.Fatalf("restored messages = %#v", agent.messages)
+	}
+}
+
+func TestTurnPassesSteeringChannelToSubmit(t *testing.T) {
+	agent := &testAgent{}
+	sessions := app.NewSessionWithoutStore(agent)
+	turn, err := sessions.StartTurn(context.Background(), "task")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer turn.Close()
+	if agent.steering == nil || agent.steering != turn.Steering {
+		t.Fatal("Submit did not receive this turn's channel")
+	}
+	if err := turn.Steer("redirect"); err != nil {
+		t.Fatal(err)
+	}
+	if err := turn.Steer("replacement"); err == nil {
+		t.Fatalf("occupied slot = %v", err)
+	}
+	turn.Close()
+	if pending := <-turn.Steering; pending != "redirect" {
+		t.Fatalf("pending = %q", pending)
+	}
+	next, err := sessions.StartTurn(context.Background(), "next")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer next.Close()
+	if next.Steering == turn.Steering {
+		t.Fatal("new turn reused old channel")
 	}
 }

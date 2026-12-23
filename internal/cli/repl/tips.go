@@ -32,6 +32,7 @@ var tips = []string{
 	"Drag to select text in the output or input — it copies automatically when you release the mouse.",
 	"Alt/Option+click or Ctrl+click a link in the output to open it in your browser.",
 	"While the agent is working, your next prompts (up to 5) are queued and run automatically when it finishes.",
+	"Press ctrl+enter to send the oldest queued message into the active turn; pending messages run normally if the turn finishes first.",
 	"Use `/emptyq` to clear queued prompts while the agent is still working.",
 	"Press Ctrl+C or Esc while idle to clear queued prompts without starting a new turn.",
 }

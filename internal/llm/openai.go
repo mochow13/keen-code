@@ -500,8 +500,8 @@ func openAIThinkingMode(provider providerconfig.Provider, model string) openAITh
 	return openAIThinkingParamNone
 }
 
-func (c *OpenAICompatibleClient) exitIncomplete(ctx context.Context, eventCh chan<- core.StreamEvent, oaiMessages []openai.ChatCompletionMessageParamUnion, turnStartLen int, injectedPending []openai.ChatCompletionMessageParamUnion, err error, oneShot bool) {
-	if !oneShot {
+func (c *OpenAICompatibleClient) exitIncomplete(ctx context.Context, eventCh chan<- core.StreamEvent, oaiMessages []openai.ChatCompletionMessageParamUnion, turnStartLen int, injectedPending []openai.ChatCompletionMessageParamUnion, err error, skipPendingState bool) {
+	if !skipPendingState {
 		c.savePendingIfAccumulated(oaiMessages, turnStartLen, injectedPending)
 	}
 	c.emitTerminalEvent(ctx, eventCh, oaiMessages, turnStartLen, injectedPending, err)
@@ -532,10 +532,11 @@ func (c *OpenAICompatibleClient) StreamChat(
 		requestOpts := c.requestOptions(streamOpts)
 
 		compactionHistory := slices.Clone(messages)
+		steering := newSteeringState(streamOpts)
 		autoCompactOff := false
 		hasNewToolTurns := false
 
-		for range maxToolTurns {
+		for turn := range maxToolTurns {
 			if err := c.proactivelyCompactHistory(
 				ctx, &compactionHistory, &oaiMessages, &injectedPending, &turnStartLen,
 				streamOpts, toolRegistry, hasNewToolTurns, autoCompactOff, eventCh,
@@ -543,16 +544,26 @@ func (c *OpenAICompatibleClient) StreamChat(
 				autoCompactOff = true
 			}
 
+			if err := ctx.Err(); err != nil {
+				c.exitIncomplete(ctx, eventCh, oaiMessages, turnStartLen, injectedPending, err, oneShot || steering.applied)
+				return
+			}
+			if message := steering.receive(); message != "" {
+				oaiMessages = append(oaiMessages, openai.UserMessage(message))
+				if !steering.apply(ctx, eventCh, &compactionHistory) {
+					return
+				}
+			}
 			params := c.buildChatParams(oaiMessages, oaiTools)
 
 			message, reasoningContent, streamedContent, hasChoice, usage, err := c.collectTurnWithRetry(ctx, params, eventCh, requestOpts...)
 			if err != nil {
-				c.exitIncomplete(ctx, eventCh, oaiMessages, turnStartLen, injectedPending, err, oneShot)
+				c.exitIncomplete(ctx, eventCh, oaiMessages, turnStartLen, injectedPending, err, oneShot || steering.applied)
 				return
 			}
 
 			if !hasChoice {
-				c.exitIncomplete(ctx, eventCh, oaiMessages, turnStartLen, injectedPending, nil, oneShot)
+				c.exitIncomplete(ctx, eventCh, oaiMessages, turnStartLen, injectedPending, nil, oneShot || steering.applied)
 				return
 			}
 			if usage.PromptTokens > 0 || usage.CompletionTokens > 0 {
@@ -582,14 +593,15 @@ func (c *OpenAICompatibleClient) StreamChat(
 			toolCalls := functionToolCalls(message.ToolCalls)
 			assistant := c.buildAssistantMessage(message, reasoningContent, toolCalls)
 
+			oaiMessages = append(oaiMessages, openai.ChatCompletionMessageParamUnion{OfAssistant: &assistant})
 			if len(toolCalls) == 0 {
+				if turn+1 < maxToolTurns && steering.receive() != "" {
+					compactionHistory = append(compactionHistory, core.Message{Role: core.RoleAssistant, Content: message.Content})
+					continue
+				}
 				sendStreamEvent(ctx, eventCh, core.StreamEvent{Type: core.StreamEventTypeDone})
 				return
 			}
-
-			oaiMessages = append(oaiMessages, openai.ChatCompletionMessageParamUnion{
-				OfAssistant: &assistant,
-			})
 
 			execRegistry := toolRegistry
 			if streamOpts.DisableToolCalls {
@@ -609,7 +621,7 @@ func (c *OpenAICompatibleClient) StreamChat(
 			hasNewToolTurns = true
 		}
 
-		c.exitIncomplete(ctx, eventCh, oaiMessages, turnStartLen, injectedPending, nil, oneShot)
+		c.exitIncomplete(ctx, eventCh, oaiMessages, turnStartLen, injectedPending, nil, oneShot || steering.applied)
 	}()
 
 	return eventCh, nil

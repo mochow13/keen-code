@@ -131,10 +131,10 @@ func (a *adapter) WithoutSystemMessages(messages []Message) []Message {
 	return toMessages(appstate.WithoutSystemMessages(fromMessages(messages)))
 }
 
-func (a *adapter) Submit(ctx context.Context, sessionID string, input string) (<-chan StreamEvent, error) {
+func (a *adapter) Submit(ctx context.Context, sessionID string, input string, steering <-chan string) (<-chan StreamEvent, error) {
 	ctx = subagents.WithParentSessionID(ctx, sessionID)
 	a.appState.AddUserMessage(input)
-	eventCh, err := a.appState.StreamChat(ctx, a.Config(), core.StreamOptions{SessionID: sessionID})
+	eventCh, err := a.appState.StreamChat(ctx, a.Config(), core.StreamOptions{SessionID: sessionID, Steering: steering})
 	if err != nil {
 		return nil, err
 	}

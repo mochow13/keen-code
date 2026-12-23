@@ -71,3 +71,16 @@ func TestUsageCommandRegisteredAndSuggested(t *testing.T) {
 	}
 	t.Fatalf("expected %q to be suggested", Usage)
 }
+
+func TestSteerCommandRemoved(t *testing.T) {
+	if IsKnownCommand("/steer redirect") {
+		t.Fatal("/steer is still registered")
+	}
+	for _, commands := range [][]SlashCommand{All, Suggestions, Filter("/steer")} {
+		for _, command := range commands {
+			if command.Name == "/steer" {
+				t.Fatal("/steer is still listed or suggested")
+			}
+		}
+	}
+}

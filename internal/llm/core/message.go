@@ -129,6 +129,7 @@ const (
 	StreamEventTypeAutoCompactionApplied   StreamEventType = "auto_compaction_applied"
 	StreamEventTypeAutoCompactionCancelled StreamEventType = "auto_compaction_cancelled"
 	StreamEventTypeAutoCompactionFailed    StreamEventType = "auto_compaction_failed"
+	StreamEventTypeSteeringSent            StreamEventType = "steering_sent"
 )
 
 type TokenUsage struct {
@@ -164,6 +165,7 @@ type StreamOptions struct {
 	DisableAutoCompaction bool
 	DisableToolCalls      bool
 	DisableWriteToolCalls bool
+	Steering              <-chan string
 }
 
 type ToolCall struct {

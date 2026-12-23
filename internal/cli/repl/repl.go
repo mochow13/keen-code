@@ -105,6 +105,7 @@ type replModel struct {
 	initialScreenDone   bool
 	notification        notificationState
 	queuedInputs        []string
+	steering            steeringState
 	gitBranch           string
 	subagentActivity    <-chan agentcore.ToolActivity
 	subagentUsage       <-chan usage.Record
@@ -123,6 +124,10 @@ const (
 	toolHistoryFull
 )
 
+type steeringState struct {
+	pending string
+	sent    bool
+}
 type bangState struct {
 	active bool
 	events <-chan tea.Msg
@@ -376,7 +381,7 @@ func (m *replModel) handleEnterKey() (replModel, tea.Cmd) {
 
 	if input == replcommands.Adversary || strings.HasPrefix(input, replcommands.Adversary+" ") {
 		if m.loading.showSpinner {
-			if len(m.queuedInputs) < maxQueuedInputs {
+			if m.queuedInputCount() < maxQueuedInputs {
 				m.queuedInputs = append(m.queuedInputs, input)
 				m.textarea.Reset()
 				m.adjustTextareaHeight()
@@ -420,7 +425,7 @@ func (m *replModel) handleEnterKey() (replModel, tea.Cmd) {
 
 	if m.stream.handler.IsActive() || m.compaction.active || m.router.pending {
 		if m.isQueueable(input) {
-			if len(m.queuedInputs) < maxQueuedInputs {
+			if m.queuedInputCount() < maxQueuedInputs {
 				m.queuedInputs = append(m.queuedInputs, input)
 				m.textarea.Reset()
 				m.adjustTextareaHeight()
@@ -498,6 +503,8 @@ func (m *replModel) submitPrompt(input string, fromQueue, routed bool) (replMode
 	}
 	m.stream.cancel = turn.Close
 	m.turn = turn
+	m.steering.sent = false
+	m.steering.pending = ""
 	turn.ConfigureMemory(m.turnMemoryWorkingDir(), m.toolHistory == toolHistoryFull)
 
 	m.dismissCompletedTodos()

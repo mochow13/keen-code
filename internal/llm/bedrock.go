@@ -272,10 +272,11 @@ func (c *BedrockClient) StreamChat(
 		turnStartLen := len(msgParams)
 		toolConfig := toBedrockTools(toolRegistry)
 		compactionHistory := slices.Clone(messages)
+		steering := newSteeringState(streamOpts)
 		autoCompactOff := false
 		hasNewToolTurns := false
 
-		for range maxToolTurns {
+		for turn := range maxToolTurns {
 			if err := c.proactivelyCompactHistory(
 				ctx, &compactionHistory, &msgParams, &injectedPending, &turnStartLen,
 				streamOpts, toolRegistry, hasNewToolTurns, autoCompactOff, eventCh,
@@ -283,6 +284,17 @@ func (c *BedrockClient) StreamChat(
 				autoCompactOff = true
 			}
 
+			if err := ctx.Err(); err != nil {
+				c.exitIncomplete(ctx, eventCh, msgParams, turnStartLen, injectedPending, err, oneShot || steering.applied)
+				return
+			}
+			if message := steering.receive(); message != "" {
+				_, user := toBedrockMessages([]core.Message{{Role: core.RoleUser, Content: message}})
+				msgParams = append(msgParams, user...)
+				if !steering.apply(ctx, eventCh, &compactionHistory) {
+					return
+				}
+			}
 			turnToolConfig := cloneBedrockToolConfig(toolConfig)
 			turnSystem := append([]brtypes.SystemContentBlock(nil), system...)
 			turnSystem = applyBedrockPromptCaching(turnSystem, turnToolConfig)
@@ -305,7 +317,7 @@ func (c *BedrockClient) StreamChat(
 
 			assistantBlocks, toolUses, usage, err := c.collectTurnWithRetry(ctx, params, eventCh)
 			if err != nil {
-				c.exitIncomplete(ctx, eventCh, msgParams, turnStartLen, injectedPending, err, oneShot)
+				c.exitIncomplete(ctx, eventCh, msgParams, turnStartLen, injectedPending, err, oneShot || steering.applied)
 				return
 			}
 
@@ -320,15 +332,16 @@ func (c *BedrockClient) StreamChat(
 				sendStreamEvent(ctx, eventCh, core.StreamEvent{Type: core.StreamEventTypeUsage, Usage: usage})
 			}
 
+			msgParams = append(msgParams, brtypes.Message{Role: brtypes.ConversationRoleAssistant, Content: assistantBlocks})
 			if len(toolUses) == 0 {
+				if turn+1 < maxToolTurns && steering.receive() != "" {
+					compactionHistory = append(compactionHistory, core.Message{Role: core.RoleAssistant, Content: bedrockAssistantText(assistantBlocks)})
+					continue
+				}
 				sendStreamEvent(ctx, eventCh, core.StreamEvent{Type: core.StreamEventTypeDone})
 				return
 			}
 
-			msgParams = append(msgParams, brtypes.Message{
-				Role:    brtypes.ConversationRoleAssistant,
-				Content: assistantBlocks,
-			})
 			execRegistry := toolRegistry
 			if streamOpts.DisableToolCalls {
 				execRegistry = denyToolRegistry(toolRegistry)
@@ -346,7 +359,7 @@ func (c *BedrockClient) StreamChat(
 			autoCompactOff = false
 		}
 
-		c.exitIncomplete(ctx, eventCh, msgParams, turnStartLen, injectedPending, nil, oneShot)
+		c.exitIncomplete(ctx, eventCh, msgParams, turnStartLen, injectedPending, nil, oneShot || steering.applied)
 	}()
 
 	return eventCh, nil
@@ -686,9 +699,9 @@ func (c *BedrockClient) exitIncomplete(
 	turnStartLen int,
 	injectedPending []brtypes.Message,
 	err error,
-	oneShot bool,
+	skipPendingState bool,
 ) {
-	if !oneShot {
+	if !skipPendingState {
 		c.savePendingIfAccumulated(msgParams, turnStartLen, injectedPending)
 	}
 	c.emitTerminalEvent(ctx, eventCh, msgParams, turnStartLen, injectedPending, err)

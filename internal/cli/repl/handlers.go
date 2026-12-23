@@ -75,6 +75,7 @@ func (m *replModel) drainSubagentActivity() {
 }
 
 func (m *replModel) handleLLMDone() (replModel, tea.Cmd) {
+	m.finishSteering()
 	m.drainSubagentActivity()
 	m.drainSubagentUsage()
 	m.flushStreamRender()
@@ -115,6 +116,8 @@ func (m *replModel) handleLLMDone() (replModel, tea.Cmd) {
 }
 
 func (m *replModel) handleLLMIncomplete(err error) (replModel, tea.Cmd) {
+	m.finishSteering()
+	steered := m.steering.sent
 	m.drainSubagentUsage()
 	m.flushStreamRender()
 	m.clearAskUser()
@@ -136,7 +139,13 @@ func (m *replModel) handleLLMIncomplete(err error) (replModel, tea.Cmd) {
 	if persistErr := m.sessions.AppendAssistantTurn(buildAssistantTurnTranscript(segments), assistantMessage, false, errMsg); persistErr != nil {
 		m.handleSessionPersistenceError(persistErr)
 	}
-	m.rememberPendingRouterTurn(assistantMessage)
+	if steered {
+		if assistantMessage.Content != "" || !assistantMessage.TurnMemory.IsEmpty() {
+			m.agentCore.AppendMessage(assistantMessage)
+		}
+	} else {
+		m.rememberPendingRouterTurn(assistantMessage)
+	}
 	m.stream.handler.AppendTranscript(m.output, segments)
 	if err != nil && !errors.Is(err, context.Canceled) {
 		m.output.AddError(errMsg, repltheme.ErrorStyle)
@@ -147,6 +156,8 @@ func (m *replModel) handleLLMIncomplete(err error) (replModel, tea.Cmd) {
 }
 
 func (m *replModel) handleLLMError(err error) (replModel, tea.Cmd) {
+	hadPendingSteering := m.steering.pending != ""
+	m.finishSteering()
 	m.drainSubagentUsage()
 	m.flushStreamRender()
 	m.clearAskUser()
@@ -180,6 +191,9 @@ func (m *replModel) handleLLMError(err error) (replModel, tea.Cmd) {
 	m.output.AddError(errMsg, repltheme.ErrorStyle)
 	m.updateViewportContent()
 	m.scrollToBottomIfFollowing()
+	if hadPendingSteering {
+		return m.drainQueuedInput()
+	}
 	return *m, nil
 }
 
@@ -648,7 +662,7 @@ func (m *replModel) handleKeyMsg(msg tea.Msg) (replModel, tea.Cmd) {
 
 	if m.stream.handler != nil && m.stream.handler.HasPendingPermission() {
 		switch keyMsg.String() {
-		case "up", "down", keyEnter, keyEsc:
+		case "up", "down", keyEnter, "ctrl+enter", keyEsc:
 			return m.handlePermissionKeyMsg(keyMsg)
 		}
 	}
@@ -704,6 +718,8 @@ func (m *replModel) handleKeyMsg(msg tea.Msg) (replModel, tea.Cmd) {
 	}
 
 	switch keyMsg.String() {
+	case "ctrl+enter":
+		return m.handleQueueSteering()
 	case keyEnter:
 		return m.handleEnterKey()
 	case keyCtrlC, keyCtrlD:
@@ -884,6 +900,8 @@ func (m *replModel) interruptStream(message string) {
 		m.clearStreamCancel()
 	}
 
+	m.finishSteering()
+	steered := m.steering.sent
 	m.stopLoading()
 
 	segments := m.stream.handler.Snapshot()
@@ -903,7 +921,13 @@ func (m *replModel) interruptStream(message string) {
 	if persistErr := m.sessions.AppendAssistantTurn(buildAssistantTurnTranscript(segments), assistantMessage, true, ""); persistErr != nil {
 		m.handleSessionPersistenceError(persistErr)
 	}
-	m.rememberPendingRouterTurn(assistantMessage)
+	if steered {
+		if assistantMessage.Content != "" || !assistantMessage.TurnMemory.IsEmpty() {
+			m.agentCore.AppendMessage(assistantMessage)
+		}
+	} else {
+		m.rememberPendingRouterTurn(assistantMessage)
+	}
 
 	m.adjustTextareaHeight()
 	m.updateViewportContent()
@@ -1003,6 +1027,11 @@ func (m replModel) handleLLMStreamMsg(msg tea.Msg) (replModel, tea.Cmd, bool) {
 			msg = llmDoneMsg{}
 		} else {
 			switch streamMsg.event.Type {
+			case agentcore.StreamEventTypeSteeringSent:
+				if m.turn != nil && m.stream.handler.IsActive() {
+					m.applySentSteering(streamMsg.event.Content)
+				}
+				return m, m.waitForAsyncEvent(), true
 			case agentcore.StreamEventTypeChunk:
 				msg = llmChunkMsg(streamMsg.event.Content)
 			case agentcore.StreamEventTypeReasoningChunk:

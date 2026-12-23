@@ -261,7 +261,7 @@ var (
 	AdversaryLabelStyle  = lipgloss.NewStyle().Foreground(TextPrimaryColor)
 	AdversaryChipStyle   = lipgloss.NewStyle().Background(SecondaryColor).Foreground(BlackColor).Bold(true).Padding(0, 1)
 
-	QueueItemStyle = lipgloss.NewStyle().Foreground(TextDimColor).Faint(true)
+	QueueItemStyle = lipgloss.NewStyle().Foreground(TextPrimaryColor)
 	QueueChipStyle = lipgloss.NewStyle().Background(SecondaryColor).Foreground(BlackColor).Bold(true).Padding(0, 1)
 
 	TodoHeaderStyle   = lipgloss.NewStyle().Foreground(TextSecondaryColor).Bold(true)

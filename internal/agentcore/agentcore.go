@@ -31,7 +31,7 @@ type AgentCore interface {
 	ClearContextMetrics()
 	WithoutSystemMessages(messages []Message) []Message
 
-	Submit(ctx context.Context, sessionID string, input string) (<-chan StreamEvent, error)
+	Submit(ctx context.Context, sessionID string, input string, steering <-chan string) (<-chan StreamEvent, error)
 	Compact(ctx context.Context, sessionID string, hint string) (<-chan StreamEvent, error)
 	Btw(ctx context.Context, question string) (<-chan StreamEvent, error)
 	Adversary(ctx context.Context, focus string) (<-chan StreamEvent, error)

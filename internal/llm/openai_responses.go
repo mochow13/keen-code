@@ -228,6 +228,7 @@ func (c *OpenAIResponsesClient) StreamChat(
 		compactionHistory := slices.Clone(messages)
 		oneShot := streamOpts.OneShot
 		sessionID := streamOpts.SessionID
+		steering := newSteeringState(streamOpts)
 		autoCompactOff := false
 		hasNewToolTurns := false
 		var replayedPendingInput []responses.ResponseInputItemUnionParam
@@ -237,7 +238,7 @@ func (c *OpenAIResponsesClient) StreamChat(
 		turnStartLen := len(input)
 		responseTools := toOpenAIResponseTools(toolRegistry)
 
-		for range maxToolTurns {
+		for turn := range maxToolTurns {
 			if err := c.proactivelyCompactHistory(
 				ctx, &compactionHistory, &input, &replayedPendingInput, &turnStartLen,
 				streamOpts, toolRegistry, hasNewToolTurns, autoCompactOff, eventCh,
@@ -245,6 +246,16 @@ func (c *OpenAIResponsesClient) StreamChat(
 				autoCompactOff = true
 			}
 
+			if err := ctx.Err(); err != nil {
+				c.exitIncomplete(ctx, eventCh, input, turnStartLen, replayedPendingInput, err, oneShot || steering.applied)
+				return
+			}
+			if message := steering.receive(); message != "" {
+				input = append(input, toOpenAIResponseInput([]core.Message{{Role: core.RoleUser, Content: message}})...)
+				if !steering.apply(ctx, eventCh, &compactionHistory) {
+					return
+				}
+			}
 			params := responses.ResponseNewParams{
 				Model: c.model,
 				Store: param.NewOpt(false),
@@ -266,11 +277,11 @@ func (c *OpenAIResponsesClient) StreamChat(
 
 			completed, streamedContent, toolCalls, err := c.collectTurnWithRetry(ctx, params, eventCh, c.requestOptions(sessionID)...)
 			if err != nil {
-				c.exitIncomplete(ctx, eventCh, input, turnStartLen, replayedPendingInput, err, oneShot)
+				c.exitIncomplete(ctx, eventCh, input, turnStartLen, replayedPendingInput, err, oneShot || steering.applied)
 				return
 			}
 			if completed == nil {
-				c.exitIncomplete(ctx, eventCh, input, turnStartLen, replayedPendingInput, nil, oneShot)
+				c.exitIncomplete(ctx, eventCh, input, turnStartLen, replayedPendingInput, nil, oneShot || steering.applied)
 				return
 			}
 
@@ -299,12 +310,16 @@ func (c *OpenAIResponsesClient) StreamChat(
 			}
 			emitMissingFinalContent(ctx, eventCh, completed.OutputText(), streamedContent)
 
+			input = append(input, responseOutputInputs(completed.Output, toolCalls, streamedContent)...)
 			if len(toolCalls) == 0 {
+				if turn+1 < maxToolTurns && steering.receive() != "" {
+					compactionHistory = append(compactionHistory, core.Message{Role: core.RoleAssistant, Content: completed.OutputText()})
+					continue
+				}
 				sendStreamEvent(ctx, eventCh, core.StreamEvent{Type: core.StreamEventTypeDone})
 				return
 			}
 
-			input = append(input, responseOutputInputs(completed.Output, toolCalls, streamedContent)...)
 			execRegistry := toolRegistry
 			if streamOpts.DisableToolCalls {
 				execRegistry = denyToolRegistry(toolRegistry)
@@ -322,7 +337,7 @@ func (c *OpenAIResponsesClient) StreamChat(
 			autoCompactOff = false
 		}
 
-		c.exitIncomplete(ctx, eventCh, input, turnStartLen, replayedPendingInput, nil, oneShot)
+		c.exitIncomplete(ctx, eventCh, input, turnStartLen, replayedPendingInput, nil, oneShot || steering.applied)
 	}()
 
 	return eventCh, nil
@@ -375,9 +390,9 @@ func (c *OpenAIResponsesClient) exitIncomplete(
 	turnStartLen int,
 	replayedPendingInput []responses.ResponseInputItemUnionParam,
 	err error,
-	oneShot bool,
+	skipPendingState bool,
 ) {
-	if !oneShot {
+	if !skipPendingState {
 		c.savePendingIfAccumulated(input, turnStartLen, replayedPendingInput)
 	}
 	c.emitTerminalEvent(ctx, eventCh, input, turnStartLen, replayedPendingInput, err)

@@ -34,6 +34,7 @@ var loadingTexts = []string{
 	"`/adversary` calls in a critic",
 	"`@file` autocompletes paths",
 	"`Shift+Enter` adds a newline",
+	"`ctrl+enter` sends the next queued message now",
 	"`PgUp`/`PgDn` scrolls half a page",
 	"`Home`/`End` jumps to top/bottom",
 	"`Esc` cancels the active stream",

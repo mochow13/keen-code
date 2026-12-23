@@ -554,10 +554,10 @@ func anthropicThinkingParams(effort string) (anthropic.ThinkingConfigParamUnion,
 	switch effort {
 	case "low", "medium", "high", "xhigh", "max":
 		return anthropic.ThinkingConfigParamUnion{
-				OfAdaptive: &anthropic.ThinkingConfigAdaptiveParam{},
-			}, anthropic.OutputConfigParam{
-				Effort: anthropic.OutputConfigEffort(effort),
-			}, anthropicMaxTokens
+			OfAdaptive: &anthropic.ThinkingConfigAdaptiveParam{},
+		}, anthropic.OutputConfigParam{
+			Effort: anthropic.OutputConfigEffort(effort),
+		}, anthropicMaxTokens
 	case "adaptive":
 		return anthropic.ThinkingConfigParamUnion{
 			OfAdaptive: &anthropic.ThinkingConfigAdaptiveParam{},
@@ -682,10 +682,11 @@ func (c *AnthropicClient) StreamChat(
 		anthropicTools := toAnthropicTools(toolRegistry)
 		requestOpts := c.requestOptions(streamOpts)
 		compactionHistory := slices.Clone(messages)
+		steering := newSteeringState(streamOpts)
 		autoCompactOff := false
 		hasNewToolTurns := false
 
-		for range maxToolTurns {
+		for turn := range maxToolTurns {
 			if err := c.proactivelyCompactHistory(
 				ctx, &compactionHistory, &msgParams, &injectedPending, &turnStartLen,
 				streamOpts, toolRegistry, hasNewToolTurns, autoCompactOff, eventCh,
@@ -693,6 +694,16 @@ func (c *AnthropicClient) StreamChat(
 				autoCompactOff = true
 			}
 
+			if err := ctx.Err(); err != nil {
+				c.exitIncomplete(ctx, eventCh, msgParams, turnStartLen, injectedPending, err, oneShot || steering.applied)
+				return
+			}
+			if message := steering.receive(); message != "" {
+				msgParams = append(msgParams, anthropic.NewUserMessage(anthropic.NewTextBlock(message)))
+				if !steering.apply(ctx, eventCh, &compactionHistory) {
+					return
+				}
+			}
 			turnSystem, turnTools, turnMessages := applyAnthropicBlockCacheControl(systemBlocks, anthropicTools, msgParams, turnStartLen)
 
 			params := anthropic.MessageNewParams{
@@ -716,7 +727,7 @@ func (c *AnthropicClient) StreamChat(
 
 			assistantBlocks, toolUses, usage, err := c.collectTurnWithRetry(ctx, params, eventCh, requestOpts...)
 			if err != nil {
-				c.exitIncomplete(ctx, eventCh, msgParams, turnStartLen, injectedPending, err, oneShot)
+				c.exitIncomplete(ctx, eventCh, msgParams, turnStartLen, injectedPending, err, oneShot || steering.applied)
 				return
 			}
 
@@ -733,12 +744,15 @@ func (c *AnthropicClient) StreamChat(
 				slog.Debug("Anthropic usage unavailable for turn")
 			}
 
+			msgParams = append(msgParams, anthropic.NewAssistantMessage(assistantBlocks...))
 			if len(toolUses) == 0 {
+				if turn+1 < maxToolTurns && steering.receive() != "" {
+					compactionHistory = append(compactionHistory, core.Message{Role: core.RoleAssistant, Content: anthropicAssistantText(assistantBlocks)})
+					continue
+				}
 				sendStreamEvent(ctx, eventCh, core.StreamEvent{Type: core.StreamEventTypeDone})
 				return
 			}
-
-			msgParams = append(msgParams, anthropic.NewAssistantMessage(assistantBlocks...))
 
 			execRegistry := toolRegistry
 			if streamOpts.DisableToolCalls {
@@ -757,7 +771,7 @@ func (c *AnthropicClient) StreamChat(
 			autoCompactOff = false
 		}
 
-		c.exitIncomplete(ctx, eventCh, msgParams, turnStartLen, injectedPending, nil, oneShot)
+		c.exitIncomplete(ctx, eventCh, msgParams, turnStartLen, injectedPending, nil, oneShot || steering.applied)
 	}()
 
 	return eventCh, nil
@@ -837,9 +851,9 @@ func (c *AnthropicClient) exitIncomplete(
 	turnStartLen int,
 	injectedPending []anthropic.MessageParam,
 	err error,
-	oneShot bool,
+	skipPendingState bool,
 ) {
-	if !oneShot {
+	if !skipPendingState {
 		c.savePendingIfAccumulated(msgParams, turnStartLen, injectedPending)
 	}
 	c.emitTerminalEvent(ctx, eventCh, msgParams, turnStartLen, injectedPending, err)

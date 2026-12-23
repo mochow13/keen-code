@@ -41,26 +41,37 @@ func (m *replModel) drainQueuedInput() (replModel, tea.Cmd) {
 	return m.submitInput(input, true)
 }
 
+func (m *replModel) queuedInputCount() int {
+	count := len(m.queuedInputs)
+	if m.steering.pending != "" {
+		count++
+	}
+	return count
+}
+
 func (m *replModel) queuedHeight() int {
-	if len(m.queuedInputs) == 0 {
+	if m.queuedInputCount() == 0 {
 		return 0
 	}
-	return 1 + len(m.queuedInputs)
+	return 1 + m.queuedInputCount()
 }
 
 func (m *replModel) renderQueuedInputs() string {
-	if len(m.queuedInputs) == 0 {
+	if m.queuedInputCount() == 0 {
 		return ""
-	}
-	chip := repltheme.QueueChipStyle.Render("queue")
-	chipWidth := lipgloss.Width(chip)
-	maxWidth := m.outputWidth() - chipWidth - queueItemHorizontalSpace
-	if maxWidth < minQueuedItemWidth {
-		maxWidth = minQueuedItemWidth
 	}
 	var b strings.Builder
 	b.WriteString("\n")
-	for _, qi := range m.queuedInputs {
+	renderItem := func(qi, status, hint string) {
+		chip := repltheme.QueueChipStyle.Render(status)
+		maxWidth := max(minQueuedItemWidth, m.outputWidth()-lipgloss.Width(chip)-queueItemHorizontalSpace)
+		if hint != "" {
+			if maxWidth-lipgloss.Width(hint)-3 >= minQueuedItemWidth {
+				maxWidth -= lipgloss.Width(hint) + 3
+			} else {
+				hint = ""
+			}
+		}
 		display := qi
 		if idx := strings.Index(qi, "\n"); idx >= 0 {
 			display = qi[:idx]
@@ -72,7 +83,22 @@ func (m *replModel) renderQueuedInputs() string {
 		b.WriteString(chip)
 		b.WriteString(" ")
 		b.WriteString(repltheme.QueueItemStyle.Render(display))
+		if hint != "" {
+			b.WriteString(repltheme.FaintedStyle.Render(" · " + hint))
+		}
 		b.WriteString("\n")
+	}
+	if m.steering.pending != "" {
+		renderItem(m.steering.pending, "pending", "")
+	}
+	for i, input := range m.queuedInputs {
+		hint := ""
+		if i == 0 && m.steering.pending == "" && m.turn != nil && m.stream.handler.IsActive() &&
+			!m.router.pending && (!m.compaction.active || m.compaction.mode == compactionAutomatic) &&
+			!strings.HasPrefix(input, "/") {
+			hint = "ctrl+enter to send now"
+		}
+		renderItem(input, "queue", hint)
 	}
 	return b.String()
 }

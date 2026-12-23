@@ -13,7 +13,7 @@ var ErrTurnActive = errors.New("a turn is already active")
 
 type Agent interface {
 	FormatUserMessage(content string) string
-	Submit(ctx context.Context, sessionID string, input string) (<-chan agentcore.StreamEvent, error)
+	Submit(ctx context.Context, sessionID string, input string, steering <-chan string) (<-chan agentcore.StreamEvent, error)
 	ReplaceMessages(messages []agentcore.Message)
 }
 
@@ -28,7 +28,8 @@ type Session struct {
 // Turn is one prompt submission. Close releases the session's active-turn slot
 // and cancels the turn; it is safe to call more than once.
 type Turn struct {
-	Events <-chan agentcore.StreamEvent
+	Events   <-chan agentcore.StreamEvent
+	Steering chan string
 
 	session *Session
 	cancel  context.CancelFunc
@@ -70,13 +71,14 @@ func (s *Session) StartTurn(ctx context.Context, input string) (*Turn, error) {
 	}
 
 	turnCtx, cancel := context.WithCancel(ctx)
-	events, err := s.agent.Submit(turnCtx, s.currentID(), input)
+	steering := make(chan string, 1)
+	events, err := s.agent.Submit(turnCtx, s.currentID(), input, steering)
 	if err != nil {
 		cancel()
 		return nil, err
 	}
 
-	turn := &Turn{Events: events, session: s, cancel: cancel}
+	turn := &Turn{Events: events, session: s, cancel: cancel, Steering: steering}
 	s.active = turn
 	return turn, nil
 }
@@ -93,6 +95,17 @@ func (t *Turn) Close() {
 	})
 }
 
+func (t *Turn) Steer(message string) error {
+	if t == nil {
+		return errors.New("the main turn is no longer accepting steering")
+	}
+	select {
+	case t.Steering <- message:
+		return nil
+	default:
+		return errors.New("a steering message is already pending")
+	}
+}
 func (t *Turn) ConfigureMemory(workingDir string, retainOutput bool) {
 	if t != nil {
 		t.memory.workingDir = workingDir
@@ -147,6 +160,15 @@ func (s *Session) AppendAssistantTurn(transcript []session.TranscriptItem, messa
 	return s.store.Append(s.current, buildAssistantTurnEvent(transcript, message, interrupted, errText))
 }
 
+func (s *Session) AppendSteering(transcript []session.TranscriptItem, checkpoint agentcore.Message, content string) error {
+	if s == nil || s.store == nil || s.current == nil {
+		return nil
+	}
+	return s.store.AppendBatch(s.current, []session.Event{
+		buildAssistantTurnEvent(transcript, checkpoint, false, ""),
+		{Kind: session.KindUserMessage, UserMessage: &session.MessagePayload{Content: content}},
+	})
+}
 func (s *Session) AppendCompaction(transcript []session.TranscriptItem, messages []agentcore.Message, status string) error {
 	if s == nil || s.store == nil || s.current == nil {
 		return nil

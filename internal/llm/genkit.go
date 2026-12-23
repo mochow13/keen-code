@@ -266,6 +266,7 @@ func (c *GenkitClient) StreamChat(
 			aiMessages, injectedPending = c.injectPendingState(aiMessages)
 		}
 		turnStartLen := len(aiMessages)
+		steering := newSteeringState(streamOpts)
 		autoCompactOff := false
 		hasNewToolTurns := false
 
@@ -274,7 +275,7 @@ func (c *GenkitClient) StreamChat(
 			genkitTools = ToGenkitTools(toolRegistry)
 		}
 
-		for range maxToolTurns {
+		for turn := range maxToolTurns {
 			if err := c.proactivelyCompactHistory(
 				ctx, &compactionHistory, &aiMessages, &injectedPending, &turnStartLen,
 				streamOpts, toolRegistry, hasNewToolTurns, autoCompactOff, eventCh,
@@ -282,6 +283,16 @@ func (c *GenkitClient) StreamChat(
 				autoCompactOff = true
 			}
 
+			if err := ctx.Err(); err != nil {
+				c.exitIncomplete(ctx, eventCh, aiMessages, turnStartLen, injectedPending, err, oneShot || steering.applied)
+				return
+			}
+			if message := steering.receive(); message != "" {
+				aiMessages = append(aiMessages, toGenkitMessages([]core.Message{{Role: core.RoleUser, Content: message}})...)
+				if !steering.apply(ctx, eventCh, &compactionHistory) {
+					return
+				}
+			}
 			opts := []ai.GenerateOption{
 				ai.WithModelName(c.model),
 				ai.WithMessages(aiMessages...),
@@ -298,20 +309,20 @@ func (c *GenkitClient) StreamChat(
 
 			modelResponse, err := c.collectTurnWithRetry(ctx, opts, eventCh)
 			if err != nil {
-				c.exitIncomplete(ctx, eventCh, aiMessages, turnStartLen, injectedPending, err, oneShot)
+				c.exitIncomplete(ctx, eventCh, aiMessages, turnStartLen, injectedPending, err, oneShot || steering.applied)
 				return
 			}
 
 			if modelResponse.FinishReason != "" && modelResponse.FinishReason != ai.FinishReasonStop {
-				c.exitIncomplete(ctx, eventCh, aiMessages, turnStartLen, injectedPending, fmt.Errorf("model generation ended: %s %s", modelResponse.FinishReason, modelResponse.FinishMessage), oneShot)
+				c.exitIncomplete(ctx, eventCh, aiMessages, turnStartLen, injectedPending, fmt.Errorf("model generation ended: %s %s", modelResponse.FinishReason, modelResponse.FinishMessage), oneShot || steering.applied)
 				return
 			}
 			if modelResponse.FinishReason == "" {
-				c.exitIncomplete(ctx, eventCh, aiMessages, turnStartLen, injectedPending, fmt.Errorf("model stream ended without a finish reason"), oneShot)
+				c.exitIncomplete(ctx, eventCh, aiMessages, turnStartLen, injectedPending, fmt.Errorf("model stream ended without a finish reason"), oneShot || steering.applied)
 				return
 			}
 			if modelResponse.Message == nil {
-				c.exitIncomplete(ctx, eventCh, aiMessages, turnStartLen, injectedPending, fmt.Errorf("model stream returned no message"), oneShot)
+				c.exitIncomplete(ctx, eventCh, aiMessages, turnStartLen, injectedPending, fmt.Errorf("model stream returned no message"), oneShot || steering.applied)
 				return
 			}
 
@@ -331,12 +342,15 @@ func (c *GenkitClient) StreamChat(
 			}
 
 			toolRequests := modelResponse.ToolRequests()
+			aiMessages = append(aiMessages, modelResponse.Message)
 			if len(toolRequests) == 0 {
+				if turn+1 < maxToolTurns && steering.receive() != "" {
+					compactionHistory = append(compactionHistory, core.Message{Role: core.RoleAssistant, Content: genkitAssistantText(modelResponse.Message)})
+					continue
+				}
 				sendStreamEvent(ctx, eventCh, core.StreamEvent{Type: core.StreamEventTypeDone})
 				return
 			}
-
-			aiMessages = append(aiMessages, modelResponse.Message)
 
 			execRegistry := toolRegistry
 			if streamOpts.DisableToolCalls {
@@ -361,7 +375,7 @@ func (c *GenkitClient) StreamChat(
 			autoCompactOff = false
 		}
 
-		c.exitIncomplete(ctx, eventCh, aiMessages, turnStartLen, injectedPending, nil, oneShot)
+		c.exitIncomplete(ctx, eventCh, aiMessages, turnStartLen, injectedPending, nil, oneShot || steering.applied)
 	}()
 
 	return eventCh, nil
@@ -503,9 +517,9 @@ func (c *GenkitClient) exitIncomplete(
 	turnStartLen int,
 	injectedPending []*ai.Message,
 	err error,
-	oneShot bool,
+	skipPendingState bool,
 ) {
-	if !oneShot {
+	if !skipPendingState {
 		c.savePendingIfAccumulated(aiMessages, turnStartLen, injectedPending)
 	}
 	c.emitTerminalEvent(ctx, eventCh, aiMessages, turnStartLen, injectedPending, err)

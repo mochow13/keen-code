@@ -90,6 +90,7 @@ func (c *OpenAICodexClient) StreamChat(ctx context.Context, messages []core.Mess
 		oneShot := streamOpts.OneShot
 		sessionID := streamOpts.SessionID
 		compactionHistory := slices.Clone(messages)
+		steering := newSteeringState(streamOpts)
 		autoCompactOff := false
 		hasNewToolTurns := false
 		var injectedPending []responses.ResponseInputItemUnionParam
@@ -99,7 +100,7 @@ func (c *OpenAICodexClient) StreamChat(ctx context.Context, messages []core.Mess
 		turnStartLen := len(input)
 		responseTools := toOpenAIResponseTools(toolRegistry)
 
-		for range maxToolTurns {
+		for turn := range maxToolTurns {
 			if err := c.proactivelyCompactHistory(
 				ctx, &compactionHistory, &instructions, &input, &injectedPending, &turnStartLen,
 				streamOpts, toolRegistry, hasNewToolTurns, autoCompactOff, eventCh,
@@ -107,6 +108,16 @@ func (c *OpenAICodexClient) StreamChat(ctx context.Context, messages []core.Mess
 				autoCompactOff = true
 			}
 
+			if err := ctx.Err(); err != nil {
+				c.exitIncomplete(ctx, eventCh, input, turnStartLen, injectedPending, err, oneShot || steering.applied)
+				return
+			}
+			if message := steering.receive(); message != "" {
+				input = append(input, toOpenAIResponseInput([]core.Message{{Role: core.RoleUser, Content: message}})...)
+				if !steering.apply(ctx, eventCh, &compactionHistory) {
+					return
+				}
+			}
 			params := responses.ResponseNewParams{
 				Model:        c.model,
 				Instructions: param.NewOpt(instructions),
@@ -129,11 +140,11 @@ func (c *OpenAICodexClient) StreamChat(ctx context.Context, messages []core.Mess
 
 			completed, streamedContent, toolCalls, err := c.collectTurnWithRetry(ctx, params, eventCh)
 			if err != nil {
-				c.exitIncomplete(ctx, eventCh, input, turnStartLen, injectedPending, err, oneShot)
+				c.exitIncomplete(ctx, eventCh, input, turnStartLen, injectedPending, err, oneShot || steering.applied)
 				return
 			}
 			if completed == nil {
-				c.exitIncomplete(ctx, eventCh, input, turnStartLen, injectedPending, nil, oneShot)
+				c.exitIncomplete(ctx, eventCh, input, turnStartLen, injectedPending, nil, oneShot || steering.applied)
 				return
 			}
 
@@ -162,12 +173,16 @@ func (c *OpenAICodexClient) StreamChat(ctx context.Context, messages []core.Mess
 			}
 			emitMissingFinalContent(ctx, eventCh, completed.OutputText(), streamedContent)
 
+			input = append(input, responseOutputInputs(completed.Output, toolCalls, streamedContent)...)
 			if len(toolCalls) == 0 {
+				if turn+1 < maxToolTurns && steering.receive() != "" {
+					compactionHistory = append(compactionHistory, core.Message{Role: core.RoleAssistant, Content: completed.OutputText()})
+					continue
+				}
 				sendStreamEvent(ctx, eventCh, core.StreamEvent{Type: core.StreamEventTypeDone})
 				return
 			}
 
-			input = append(input, responseOutputInputs(completed.Output, toolCalls, streamedContent)...)
 			execRegistry := toolRegistry
 			if streamOpts.DisableToolCalls {
 				execRegistry = denyToolRegistry(toolRegistry)
@@ -186,7 +201,7 @@ func (c *OpenAICodexClient) StreamChat(ctx context.Context, messages []core.Mess
 			autoCompactOff = false
 		}
 
-		c.exitIncomplete(ctx, eventCh, input, turnStartLen, injectedPending, nil, oneShot)
+		c.exitIncomplete(ctx, eventCh, input, turnStartLen, injectedPending, nil, oneShot || steering.applied)
 	}()
 
 	return eventCh, nil
@@ -306,9 +321,9 @@ func (c *OpenAICodexClient) exitIncomplete(
 	turnStartLen int,
 	injectedPending []responses.ResponseInputItemUnionParam,
 	err error,
-	oneShot bool,
+	skipPendingState bool,
 ) {
-	if !oneShot {
+	if !skipPendingState {
 		c.savePendingIfAccumulated(input, turnStartLen, injectedPending)
 	}
 	c.emitTerminalEvent(ctx, eventCh, input, turnStartLen, injectedPending, err)

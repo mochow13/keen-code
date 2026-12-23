@@ -163,7 +163,7 @@ func (m *mockAgentCore) WithoutSystemMessages(messages []agentcore.Message) []ag
 	return result
 }
 
-func (m *mockAgentCore) Submit(ctx context.Context, sessionID, input string) (<-chan agentcore.StreamEvent, error) {
+func (m *mockAgentCore) Submit(ctx context.Context, sessionID, input string, steering <-chan string) (<-chan agentcore.StreamEvent, error) {
 	m.messages = append(m.messages, agentcore.Message{Role: agentcore.RoleUser, Content: input})
 	if m.submitFunc != nil {
 		return m.submitFunc(ctx, sessionID, input)
