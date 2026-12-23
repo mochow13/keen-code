@@ -575,11 +575,6 @@ func anthropicThinkingParams(effort string) (anthropic.ThinkingConfigParamUnion,
 }
 
 func anthropicThinkingParamsForModel(provider providerconfig.Provider, model, effort string) (anthropic.ThinkingConfigParamUnion, anthropic.OutputConfigParam, int64) {
-	// Opus 5.6 and Sonnet 5.6 always think; disabling thinking errors, so
-	// map a disabled setting to the lowest effort instead.
-	if effort == "disabled" && (model == "claude-opus-5-6" || model == "claude-sonnet-5-6") {
-		effort = "low"
-	}
 	if provider == providerconfig.Provider(config.ProviderMiniMax) {
 		if model == "MiniMax-M3" || model == "MiniMax-M3.1-Flash" {
 			return anthropicThinkingParams(effort)

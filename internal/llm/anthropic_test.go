@@ -924,17 +924,19 @@ func TestAnthropicThinkingParams_Modes(t *testing.T) {
 	}
 }
 
-func TestAnthropicThinkingParamsForClaude56DisabledMapsToLow(t *testing.T) {
+func TestNewClientRejectsDisabledThinkingForClaude56(t *testing.T) {
 	for _, model := range []string{"claude-opus-5-6", "claude-sonnet-5-6"} {
-		thinking, outCfg, _ := anthropicThinkingParamsForModel(
-			providerconfig.Provider(config.ProviderAnthropic), model, "disabled",
-		)
-		if thinking.OfDisabled != nil {
-			t.Errorf("model %s: expected disabled thinking to be mapped away", model)
-		}
-		if thinking.OfAdaptive == nil || string(outCfg.Effort) != "low" {
-			t.Errorf("model %s: expected adaptive thinking at low effort, got effort %q", model, outCfg.Effort)
-		}
+		t.Run(model, func(t *testing.T) {
+			_, err := NewClient(&config.ResolvedConfig{
+				Provider:       config.ProviderAnthropic,
+				Model:          model,
+				APIKey:         "test-key",
+				ThinkingEffort: "disabled",
+			})
+			if err == nil || !strings.Contains(err.Error(), `unsupported thinking effort "disabled"`) {
+				t.Fatalf("expected disabled thinking validation error, got %v", err)
+			}
+		})
 	}
 }
 
