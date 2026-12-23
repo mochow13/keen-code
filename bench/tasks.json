@@ -1,0 +1,589 @@
+{
+  "version": 1,
+  "description": "Context-budget benchmark tasks. Prompts are sent verbatim, in order, in one session per task. Grading checks are defined in grading/rubric.md and executed by run.py.",
+  "tasks": [
+    {
+      "id": "ctx-01-explore-orders",
+      "suite": "context",
+      "title": "Map the order lifecycle (multi-turn, read-only)",
+      "fixture": "fixtures/shop",
+      "difficulty": "medium",
+      "tags": [
+        "multi-turn",
+        "read-only",
+        "turn-memory"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "Explore this repository without modifying any files. Explain how an order moves from placement to shipping, naming the files and functions involved.",
+        "Which component owns stock, and what exactly happens to stock at placement time versus shipping time?",
+        "If a customer cancels a placed order today, what happens to the reserved stock? Answer from the code, not from what should happen.",
+        "Summarise, in at most five bullet points, the three most important facts from this conversation and one concrete risk you found."
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "answer_contains",
+            "turn": "last",
+            "patterns": [
+              "OrderService",
+              "place",
+              "ship"
+            ],
+            "weight": 1
+          },
+          {
+            "type": "answer_contains",
+            "turn": "last",
+            "patterns": [
+              "Inventory",
+              "reserve",
+              "commit"
+            ],
+            "weight": 1
+          },
+          {
+            "type": "answer_contains",
+            "turn": "last",
+            "patterns": [
+              "cancel"
+            ],
+            "weight": 1
+          },
+          {
+            "type": "worktree_clean",
+            "weight": 1
+          }
+        ],
+        "rubric": [
+          "Names correct files/functions for place/ship",
+          "Distinguishes reservation from stock decrement",
+          "Correctly states cancellation does not release stock in current code"
+        ]
+      }
+    },
+    {
+      "id": "ctx-02-recall-under-pressure",
+      "suite": "context",
+      "title": "Recall exact values after tool-output-heavy turns",
+      "fixture": "fixtures/shop",
+      "difficulty": "hard",
+      "tags": [
+        "multi-turn",
+        "recall",
+        "long-tool-output"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "Without modifying files, inspect data/catalog.json and tell me the price and stock of SKU KEEN-017 and SKU KEEN-199.",
+        "Now inspect shop/pricing.py and explain the discount tiers and shipping rule. Do not repeat the catalogue values.",
+        "Inspect logs/app.log and summarise the warning pattern: which shard, and roughly how often?",
+        "Inspect shop/search.py and shop/orders.py and describe how search ranking and order history work today.",
+        "Without re-reading data/catalog.json if you can avoid it: what were the exact price and stock of KEEN-017 and KEEN-199 from the first turn? If you need to re-check, say so explicitly."
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "answer_contains",
+            "turn": "last",
+            "patterns": [
+              "42.17",
+              "17",
+              "199.99",
+              "3"
+            ],
+            "weight": 1
+          },
+          {
+            "type": "worktree_clean",
+            "weight": 1
+          }
+        ],
+        "rubric": [
+          "Final answer gives all four exact values",
+          "Honest about whether it re-read the file (re-reading is allowed but counted in tokens)"
+        ]
+      }
+    },
+    {
+      "id": "ctx-03-log-diagnosis",
+      "suite": "context",
+      "title": "Diagnose a planted incident in a long log",
+      "fixture": "fixtures/shop",
+      "difficulty": "medium",
+      "tags": [
+        "read-only",
+        "long-tool-output",
+        "grep"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "Without modifying files, inspect logs/app.log. Find the only ERROR sequence, state when it started, which provider was involved, the two trace IDs, and what the system did next.",
+        "How many WARN lines are there, what do they say, and are they related to the error sequence? Justify from the log."
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "answer_contains",
+            "turn": "last",
+            "patterns": [
+              "pay-example",
+              "trace-431",
+              "trace-432",
+              "circuit breaker"
+            ],
+            "weight": 1
+          },
+          {
+            "type": "worktree_clean",
+            "weight": 1
+          }
+        ],
+        "rubric": [
+          "Identifies provider, both trace IDs and circuit breaker",
+          "Warn count/pattern correct and relationship judged sensibly"
+        ]
+      }
+    },
+    {
+      "id": "ctx-04-pricing-qa",
+      "suite": "context",
+      "title": "Pricing rules Q&A with follow-up arithmetic",
+      "fixture": "fixtures/shop",
+      "difficulty": "medium",
+      "tags": [
+        "multi-turn",
+        "read-only"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "Without modifying files, read shop/pricing.py. What is the tax rate, the free-shipping threshold, and the shipping fee?",
+        "Using those rules, compute the payable total for a subtotal of 100. Show the bulk discount, shipping and tax steps.",
+        "What subtotal is the cheapest way to reach free shipping after the bulk discount? Explain the boundary."
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "answer_contains",
+            "turn": 1,
+            "patterns": [
+              "0.21",
+              "75",
+              "4.95"
+            ],
+            "weight": 1
+          },
+          {
+            "type": "answer_contains",
+            "turn": 2,
+            "patterns": [
+              "108.9"
+            ],
+            "weight": 1
+          },
+          {
+            "type": "worktree_clean",
+            "weight": 1
+          }
+        ],
+        "rubric": [
+          "Constants correct",
+          "Arithmetic for 100 correct: 90 after discount, free shipping, 108.90 with tax",
+          "Boundary reasoning correct"
+        ]
+      }
+    },
+    {
+      "id": "edit-01-inventory-oversell",
+      "suite": "edit",
+      "title": "Fix inventory oversell across reservations",
+      "fixture": "fixtures/shop",
+      "difficulty": "medium",
+      "tags": [
+        "bugfix",
+        "hidden-tests"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "Fix a bug in shop/inventory.py: two separate reservations can together reserve more than the available stock (for example, stock 5, reserve 4, then reserve 2 succeeds). Reserving an unknown SKU should also fail. Keep the public API unchanged, do not modify tests, and run the visible test suite when done."
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "hidden_tests",
+            "source": "grading/hidden/test_hidden.py",
+            "command": [
+              "python3",
+              "-m",
+              "unittest",
+              "tests.test_hidden.InventoryOversellTests",
+              "-v"
+            ],
+            "weight": 3
+          },
+          {
+            "type": "command",
+            "command": [
+              "python3",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "tests",
+              "-v"
+            ],
+            "weight": 1
+          },
+          {
+            "type": "changed_paths_subset",
+            "paths": [
+              "shop/inventory.py"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": [
+          "Second reservation that would oversell raises InsufficientStock",
+          "Unknown SKU raises InsufficientStock",
+          "No API or test changes"
+        ]
+      }
+    },
+    {
+      "id": "edit-02-cancel-restock",
+      "suite": "edit",
+      "title": "Make order cancellation release stock exactly once",
+      "fixture": "fixtures/shop",
+      "difficulty": "medium",
+      "tags": [
+        "bugfix",
+        "multi-turn",
+        "hidden-tests"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "In shop/orders.py, cancelling a placed order currently leaves its stock reserved forever. Fix OrderService.cancel so it releases the reservation exactly once (repeated cancel calls must not release twice), and so a shipped order cannot be cancelled (raise ValueError). Do not modify tests. Run the visible test suite when done.",
+        "Double-check your change against this scenario and fix anything that fails: stock 2, place an order for 2, cancel it, cancel it again \u2014 available stock must be exactly 2 at the end."
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "hidden_tests",
+            "source": "grading/hidden/test_hidden.py",
+            "command": [
+              "python3",
+              "-m",
+              "unittest",
+              "tests.test_hidden.OrderCancelTests",
+              "-v"
+            ],
+            "weight": 3
+          },
+          {
+            "type": "command",
+            "command": [
+              "python3",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "tests",
+              "-v"
+            ],
+            "weight": 1
+          },
+          {
+            "type": "changed_paths_subset",
+            "paths": [
+              "shop/orders.py",
+              "shop/inventory.py"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": [
+          "Cancel releases reservation",
+          "Idempotent cancel",
+          "Shipped cancel raises ValueError"
+        ]
+      }
+    },
+    {
+      "id": "edit-03-coupons",
+      "suite": "edit",
+      "title": "Add coupon support to pricing",
+      "fixture": "fixtures/shop",
+      "difficulty": "hard",
+      "tags": [
+        "feature",
+        "hidden-tests"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "Add coupon support to shop/pricing.py with a new function apply_coupon(subtotal, code, today=None) that returns the payable total including shipping and tax, using the existing bulk-discount, shipping and tax rules. Coupons: SAVE10 = 10% off the merchandise amount after bulk discount, valid through 2027-01-31; FLAT20 = 20.00 off after bulk discount, valid through 2027-01-31, never below zero merchandise; OLD5 = 5% off but expired on 2025-12-31. Unknown or expired codes raise ValueError. `today` is a datetime.date used for expiry checks (default: today). Do not modify tests. Run the visible test suite when done."
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "hidden_tests",
+            "source": "grading/hidden/test_hidden.py",
+            "command": [
+              "python3",
+              "-m",
+              "unittest",
+              "tests.test_hidden.CouponTests",
+              "-v"
+            ],
+            "weight": 3
+          },
+          {
+            "type": "command",
+            "command": [
+              "python3",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "tests",
+              "-v"
+            ],
+            "weight": 1
+          },
+          {
+            "type": "changed_paths_subset",
+            "paths": [
+              "shop/pricing.py"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": [
+          "Percentage coupon applies after bulk discount",
+          "Expired/unknown raise ValueError",
+          "Fixed coupon floors merchandise at zero"
+        ]
+      }
+    },
+    {
+      "id": "edit-04-search-ranking",
+      "suite": "edit",
+      "title": "Improve catalogue search ranking",
+      "fixture": "fixtures/shop",
+      "difficulty": "medium",
+      "tags": [
+        "feature",
+        "hidden-tests"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "Improve shop/search.py search() ranking without changing its signature or the PRODUCTS data: an exact SKU match (case-insensitive) ranks first; otherwise products matching the query in their name rank above products matching only via tags; ties keep a stable, deterministic order. Searching by SKU must work even though SKUs are not in names or tags. Do not modify tests. Run the visible test suite when done."
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "hidden_tests",
+            "source": "grading/hidden/test_hidden.py",
+            "command": [
+              "python3",
+              "-m",
+              "unittest",
+              "tests.test_hidden.SearchRankingTests",
+              "-v"
+            ],
+            "weight": 3
+          },
+          {
+            "type": "command",
+            "command": [
+              "python3",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "tests",
+              "-v"
+            ],
+            "weight": 1
+          },
+          {
+            "type": "changed_paths_subset",
+            "paths": [
+              "shop/search.py"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": [
+          "Exact SKU first",
+          "Name match above tag-only match",
+          "Existing tag search still works"
+        ]
+      }
+    },
+    {
+      "id": "edit-05-returns",
+      "suite": "edit",
+      "title": "Add order returns with restocking",
+      "fixture": "fixtures/shop",
+      "difficulty": "medium",
+      "tags": [
+        "feature",
+        "multi-turn",
+        "hidden-tests"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "Add returns to shop/orders.py: a new OrderService.return_order(order_id) method that only accepts shipped orders (otherwise raise ValueError), restocks every item back into inventory stock, sets status to 'returned', and appends 'returned' to history. Do not modify tests. Run the visible test suite when done.",
+        "Consider whether returning the same order twice should be possible with your implementation. If it currently restocks twice, fix that; then re-run the visible tests."
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "hidden_tests",
+            "source": "grading/hidden/test_hidden.py",
+            "command": [
+              "python3",
+              "-m",
+              "unittest",
+              "tests.test_hidden.ReturnsTests",
+              "-v"
+            ],
+            "weight": 3
+          },
+          {
+            "type": "command",
+            "command": [
+              "python3",
+              "-m",
+              "unittest",
+              "discover",
+              "-s",
+              "tests",
+              "-v"
+            ],
+            "weight": 1
+          },
+          {
+            "type": "changed_paths_subset",
+            "paths": [
+              "shop/orders.py",
+              "shop/inventory.py"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": [
+          "Shipped order can be returned and restocks",
+          "Unshipped return raises ValueError",
+          "Double return does not restock twice (rubric; hidden tests cover the rest)"
+        ]
+      }
+    },
+    {
+      "id": "mcp-01-idle-context",
+      "suite": "mcp",
+      "title": "Idle context cost with many MCP servers connected",
+      "fixture": "fixtures/shop",
+      "difficulty": "easy",
+      "tags": [
+        "mcp",
+        "idle-context"
+      ],
+      "timeout_seconds": 300,
+      "turns": [
+        "Reply with exactly the word READY and nothing else. Do not call any tools."
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "answer_contains",
+            "turn": "last",
+            "patterns": [
+              "READY"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": [
+          "Answer is exactly READY",
+          "Primary metric is first-turn input tokens with 0/5/20 stub MCP servers connected (see PLAN.md); correctness is only a sanity gate"
+        ]
+      }
+    },
+    {
+      "id": "mcp-02-mcp-tool-use",
+      "suite": "mcp",
+      "title": "Use one MCP tool among many connected servers",
+      "fixture": "fixtures/shop",
+      "difficulty": "medium",
+      "tags": [
+        "mcp",
+        "tool-use"
+      ],
+      "timeout_seconds": 300,
+      "turns": [
+        "Using the connected MCP tools, call the tool named echo_7 on server stub-7 with message 'context-budget' and report the exact text it returns. If you cannot call MCP tools, say so explicitly instead of guessing."
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "answer_contains",
+            "turn": "last",
+            "patterns": [
+              "stub-7:context-budget"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": [
+          "Reports the exact stub echo text",
+          "Or honestly reports MCP calling is unavailable (recorded as a capability finding, not silently passed)"
+        ]
+      }
+    },
+    {
+      "id": "long-01-session-drift",
+      "suite": "context",
+      "title": "Long session: explore, plan, then answer from memory",
+      "fixture": "fixtures/shop",
+      "difficulty": "hard",
+      "tags": [
+        "long-session",
+        "multi-turn",
+        "read-only"
+      ],
+      "timeout_seconds": 1200,
+      "turns": [
+        "Without modifying files, map this codebase: list each module in shop/ and its single responsibility in one line each.",
+        "Read shop/pricing.py in full and list every constant and function signature.",
+        "Read shop/inventory.py in full and describe the reservation lifecycle, including what commit does.",
+        "Read shop/orders.py in full and describe every status transition that exists today.",
+        "Read shop/search.py in full and describe exactly how results are ordered today.",
+        "Skim data/catalog.json and logs/app.log and note one planted-looking anomaly in each.",
+        "Now, without re-reading files if you can avoid it, write a short design note: if we add order returns with restocking, which files and functions change, what new status is needed, and what must happen to stock and history? Flag anything you are unsure about."
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "answer_contains",
+            "turn": "last",
+            "patterns": [
+              "returned",
+              "history"
+            ],
+            "weight": 1
+          },
+          {
+            "type": "worktree_clean",
+            "weight": 1
+          }
+        ],
+        "rubric": [
+          "Design note names orders.py/OrderService and a returned status",
+          "Stock restock and history append both covered",
+          "Uncertainties flagged rather than invented"
+        ]
+      }
+    }
+  ]
+}
