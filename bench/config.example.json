@@ -1,0 +1,35 @@
+{
+  "_comment": "Copy to config.json and fill in. One model for every tool: provider/model ids differ per tool, the underlying model must not. Record where prices came from and the date in prices_source. Verify every command template against `keen run --help`, `opencode run --help`, `pi --help` for the installed versions before a real run (smoke phase in PLAN.md).",
+  "reps": 3,
+  "model": {
+    "label": "REPLACE-ME e.g. DeepSeek V4 Pro via DeepSeek API",
+    "provider": "deepseek",
+    "model": "deepseek-v4-pro",
+    "provider_model": "deepseek/deepseek-v4-pro",
+    "prices_usd_per_1m": {"input": 0.0, "output": 0.0, "cache_read": 0.0, "cache_write": 0.0},
+    "prices_source": "REPLACE-ME: provider pricing page URL + date checked",
+    "reasoning_billed_as_output": true
+  },
+  "tools": {
+    "keen": {
+      "version_command": ["keen", "--version"],
+      "command": ["keen", "run", "--format", "json", "--provider", "{provider}", "--model", "{model}", "{prompt}"],
+      "command_with_session": ["keen", "run", "--format", "json", "--provider", "{provider}", "--model", "{model}", "--session", "{session}", "{prompt}"],
+      "env": {}
+    },
+    "opencode": {
+      "version_command": ["opencode", "--version"],
+      "command": ["opencode", "run", "--format", "json", "--model", "{provider_model}", "--title", "{title}", "{prompt}"],
+      "command_with_session": ["opencode", "run", "--format", "json", "--model", "{provider_model}", "--session", "{session}", "{prompt}"],
+      "_comment_auto": "Edit tasks need permission auto-approval; add the installed version's flag (e.g. --auto) to both commands only after confirming it in --help, and record it in the run metadata. Never benchmark with a permission prompt silently hanging.",
+      "env": {}
+    },
+    "pi": {
+      "version_command": ["pi", "--version"],
+      "command": ["pi", "--mode", "json", "--provider", "{provider}", "--model", "{model}", "--session-id", "{session_id_preset}", "{prompt}"],
+      "command_with_session": ["pi", "--mode", "json", "--provider", "{provider}", "--model", "{model}", "--session-id", "{session_id_preset}", "{prompt}"],
+      "_comment_session": "Pi session id is preset by the harness so every turn resumes the same session; verify the flag in pi --help for the installed version.",
+      "env": {}
+    }
+  }
+}

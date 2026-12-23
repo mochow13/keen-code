@@ -1,0 +1,4 @@
+results/
+worktrees/
+config.json
+__pycache__/
