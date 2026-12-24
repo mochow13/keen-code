@@ -924,6 +924,22 @@ func TestAnthropicThinkingParams_Modes(t *testing.T) {
 	}
 }
 
+func TestNewClientRejectsDisabledThinkingForClaude56(t *testing.T) {
+	for _, model := range []string{"claude-opus-5-6", "claude-sonnet-5-6"} {
+		t.Run(model, func(t *testing.T) {
+			_, err := NewClient(&config.ResolvedConfig{
+				Provider:       config.ProviderAnthropic,
+				Model:          model,
+				APIKey:         "test-key",
+				ThinkingEffort: "disabled",
+			})
+			if err == nil || !strings.Contains(err.Error(), `unsupported thinking effort "disabled"`) {
+				t.Fatalf("expected disabled thinking validation error, got %v", err)
+			}
+		})
+	}
+}
+
 func TestAnthropicThinkingParamsForMiniMaxM3(t *testing.T) {
 	models := []struct {
 		provider providerconfig.Provider
