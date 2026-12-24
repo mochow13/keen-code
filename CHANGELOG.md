@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.78.0] - 2026-12-24
+
+### Added
+- Steer active turns with queued messages using Ctrl+Enter across all supported LLM providers.
+- Add Claude Opus 5.6 and Sonnet 5.6 model support.
+
+### Changed
+- Align Anthropic thinking-parameter formatting with the CI Go formatter.
+- Reposition the README around context-budget management.
+
 ## [0.77.0] - 2026-12-18
 
 ### Changed
@@ -1272,7 +1282,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GoReleaser config for cross-platform binary distribution
 - npm wrapper package for installation via `npm install -g keen-code`
 
-[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.77.0...HEAD
+[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.78.0...HEAD
+[0.78.0]: https://github.com/mochow13/keen-code/compare/v0.77.0...v0.78.0
 [0.77.0]: https://github.com/mochow13/keen-code/compare/v0.76.0...v0.77.0
 [0.76.0]: https://github.com/mochow13/keen-code/compare/v0.75.0...v0.76.0
 [0.75.0]: https://github.com/mochow13/keen-code/compare/v0.74.0...v0.75.0
