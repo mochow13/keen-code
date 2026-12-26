@@ -19,7 +19,7 @@ func recordActivities(workingDir string, retain bool, calls ...*agentcore.ToolCa
 }
 
 func TestTurnMemoryOutputPolicies(t *testing.T) {
-	output := map[string]any{"content": "1:abc|package main", "offset": 1, "bytes_read": 18, "lines_read": 1, "total_lines": 1, "truncated": false}
+	output := map[string]any{"content": "1|package main", "offset": 1, "bytes_read": 18, "lines_read": 1, "total_lines": 1, "truncated": false}
 	activities := recordActivities("", true,
 		&agentcore.ToolCall{Name: "read_file", Output: output},
 		&agentcore.ToolCall{Name: "bash", Error: "command failed", Output: map[string]any{"exit_code": 1}},
@@ -28,7 +28,7 @@ func TestTurnMemoryOutputPolicies(t *testing.T) {
 	if !read.HasRawOutput || read.RawOutput.(map[string]any)["bytes_read"] != 18 {
 		t.Fatalf("unexpected raw output: %#v", read)
 	}
-	if read.RetainedOutput != "1:abc|package main" {
+	if read.RetainedOutput != "1|package main" {
 		t.Fatalf("retained output = %#v, want plain file text", read.RetainedOutput)
 	}
 	if !activities[1].HasRawOutput || activities[1].RawOutput.(map[string]any)["error"] != "command failed" {

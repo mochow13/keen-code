@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -42,7 +43,7 @@ Each call returns at most 1000 lines or 32 KB, whichever comes first.
 - Retrieve surgically. For large files, logs, and data files, grep for the lines you need, then read only that range with offset and limit. Do not read a whole large file to skim or summarize it.
 - Use glob when you are unsure of the path. Read several known files in parallel.
 - If the result ends with a truncation note, continue from the offset it gives only when you need the rest.
-- Every line is prefixed "N:HASH|": the 1-based line number and a hash of the full line. Use "LINE:HASH" as an edit_file anchor, and never copy the prefix into file content. Lines over 1000 characters are shortened for display, but the hash still covers the full line.
+- Every line is prefixed "N|" with its 1-based line number; never copy the prefix into file content. Lines over 1000 characters are shortened for display.
 - Binary files, invalid UTF-8, and files over 25 MB are rejected.`
 }
 
@@ -210,6 +211,28 @@ func containsNullByte(content []byte) bool {
 	return slices.Contains(content, 0x00)
 }
 
+func splitRawLines(content []byte) [][]byte {
+	if len(content) == 0 {
+		return nil
+	}
+	lines := make([][]byte, 0, bytes.Count(content, []byte("\n"))+1)
+	start := 0
+	for i := range content {
+		if content[i] == '\n' {
+			end := i
+			if end > start && content[end-1] == '\r' {
+				end--
+			}
+			lines = append(lines, content[start:end])
+			start = i + 1
+		}
+	}
+	if start < len(content) {
+		lines = append(lines, content[start:])
+	}
+	return lines
+}
+
 func formatFileContent(content []byte, offset, limit int) (formatted string, total, linesRead, bytesRead int, truncated bool, err error) {
 	lines := splitRawLines(content)
 	total = len(lines)
@@ -228,12 +251,11 @@ func formatFileContent(content []byte, offset, limit int) (formatted string, tot
 	numbered := make([]string, 0, end-start)
 	outputBytes := 0
 	for i, line := range lines[start:end] {
-		hash := computeLineHash(line)
 		display := string(line)
 		if runes := []rune(display); len(runes) > maxLineLength {
 			display = string(runes[:maxLineLength]) + "... (line truncated)"
 		}
-		entry := fmt.Sprintf("%d:%s|%s", start+i+1, hash, display)
+		entry := fmt.Sprintf("%d|%s", start+i+1, display)
 		// Always return at least one line so the caller can make progress.
 		if len(numbered) > 0 && outputBytes+len(entry)+1 > maxReadBytes {
 			break

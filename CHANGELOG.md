@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Replace hash-anchored edits with exact text replacement: `edit_file` takes `edits: [{old_text, new_text}]`, and `read_file`/`grep` show plain `N|` line numbers without hashes.
+
 ## [0.78.0] - 2026-12-24
 
 ### Added

@@ -16,18 +16,18 @@ func TestForLLM_ReadFileReturnsPlainText(t *testing.T) {
 	}{
 		{
 			name:   "whole file",
-			output: map[string]any{"content": "1:abc|package main", "offset": 1, "lines_read": 1, "total_lines": 1, "truncated": false},
-			want:   "1:abc|package main",
+			output: map[string]any{"content": "1|package main", "offset": 1, "lines_read": 1, "total_lines": 1, "truncated": false},
+			want:   "1|package main",
 		},
 		{
 			name:   "truncated",
-			output: map[string]any{"content": "1:abc|a\n2:def|b", "offset": 1, "lines_read": 2, "total_lines": 9, "truncated": true, "next_offset": 3},
-			want:   "1:abc|a\n2:def|b\n\n[Showing lines 1-2 of 9. Use offset=3 to continue, or grep for the specific content you need.]",
+			output: map[string]any{"content": "1|a\n2|b", "offset": 1, "lines_read": 2, "total_lines": 9, "truncated": true, "next_offset": 3},
+			want:   "1|a\n2|b\n\n[Showing lines 1-2 of 9. Use offset=3 to continue, or grep for the specific content you need.]",
 		},
 		{
 			name:   "range at end",
-			output: map[string]any{"content": "8:abc|a\n9:def|b", "offset": 8, "lines_read": 2, "total_lines": 9, "truncated": false},
-			want:   "8:abc|a\n9:def|b\n\n[Showing lines 8-9 of 9.]",
+			output: map[string]any{"content": "8|a\n9|b", "offset": 8, "lines_read": 2, "total_lines": 9, "truncated": false},
+			want:   "8|a\n9|b\n\n[Showing lines 8-9 of 9.]",
 		},
 		{
 			name:   "empty file",
@@ -45,7 +45,7 @@ func TestForLLM_ReadFileReturnsPlainText(t *testing.T) {
 }
 
 func TestForLLM_ReadFileDoesNotModifyOriginal(t *testing.T) {
-	original := map[string]any{"content": "1:abc|package main", "offset": 1, "bytes_read": 18, "lines_read": 1, "total_lines": 2, "truncated": true}
+	original := map[string]any{"content": "1|package main", "offset": 1, "bytes_read": 18, "lines_read": 1, "total_lines": 2, "truncated": true}
 	_ = ForLLM(tools.ReadFileToolName, original)
 	if original["bytes_read"] != 18 || original["lines_read"] != 1 || len(original) != 6 {
 		t.Fatalf("original was modified: %#v", original)
@@ -103,12 +103,12 @@ func TestForLLM_GrepMatchesAreGroupedPlainText(t *testing.T) {
 	long := strings.Repeat("x", maxMatchLineLength+10)
 	got := ForLLM(tools.GrepToolName, map[string]any{
 		"matches": []map[string]any{
-			{"file": "/repo/internal/llm/openai.go", "line_number": 10, "line": "first", "line_hash": "aaa"},
-			{"file": "/repo/internal/llm/openai.go", "line_number": 20, "line": `say "hi"`, "line_hash": "bbb"},
-			{"file": "/repo/internal/llm/genkit.go", "line_number": 30, "line": long, "line_hash": "ccc"},
+			{"file": "/repo/internal/llm/openai.go", "line_number": 10, "line": "first"},
+			{"file": "/repo/internal/llm/openai.go", "line_number": 20, "line": `say "hi"`},
+			{"file": "/repo/internal/llm/genkit.go", "line_number": 30, "line": long},
 		},
 	})
-	want := "Paths under /repo/internal/llm/\nopenai.go\n10:aaa|first\n20:bbb|say \"hi\"\n\ngenkit.go\n30:ccc|" +
+	want := "Paths under /repo/internal/llm/\nopenai.go\n10|first\n20|say \"hi\"\n\ngenkit.go\n30|" +
 		strings.Repeat("x", maxMatchLineLength) + "... (line truncated)"
 	if got != want {
 		t.Fatalf("ForLLM() = %q, want %q", got, want)
@@ -166,7 +166,7 @@ func TestForLLM_TruncatedResultsSayHowToNarrow(t *testing.T) {
 
 	var matches []map[string]any
 	for i := 1; i <= 100; i++ {
-		matches = append(matches, map[string]any{"file": "a.go", "line_number": i, "line": strings.Repeat("x", maxMatchLineLength), "line_hash": "abc"})
+		matches = append(matches, map[string]any{"file": "a.go", "line_number": i, "line": strings.Repeat("x", maxMatchLineLength)})
 	}
 	grep := ForLLM(tools.GrepToolName, map[string]any{"matches": matches}).(string)
 	body, note, ok := strings.Cut(grep, "\n\n[Showing the first ")

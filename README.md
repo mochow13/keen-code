@@ -24,7 +24,7 @@ Keen Code is open source (MIT), written in Go as a single binary, and works with
 - **It forgets tool output on purpose.** Within a turn the model sees full tool results. Across turns, Keen keeps a bounded `TurnMemory` summary — what ran, with what inputs, and whether it succeeded — instead of raw output. Run `/tool-history full` when you want everything retained. See [How Keen Handles Context](#how-keen-handles-context).
 - **MCP servers without the schema bloat.** Each connected MCP server becomes an ordinary skill (`mcp:<server>`); tool tables and JSON schemas load on demand instead of sitting in every prompt. Connect servers, pay for their tools when you use them.
 - **The right model for the turn.** An optional task classifier (Jev) labels each prompt simple, standard or complex, and `/model router` routes it to the model you configured for that tier — flagship tokens for hard problems, cheap models for trivial ones.
-- **Edits that cannot drift.** `read_file` anchors every line as `N:HASH|`; `edit_file` validates a multi-op edit against one file snapshot and rejects stale anchors instead of editing content that has moved.
+- **Edits without re-reads.** `edit_file` applies exact `old_text`/`new_text` replacements, all matched against the original file and written atomically, so a later edit needs no fresh read.
 - **A second model watching the first.** `/adversary` runs a separately configured model as an adversarial critic of the main agent's work.
 - **Built by agents, in the open.** Keen was engineered by coding agents under human direction, and the prompts, specs and plans are saved in [`.ai-interactions`](.ai-interactions/) — you can read exactly how it was made.
 
@@ -65,7 +65,6 @@ Keen is deliberately opinionated: a lean set of 12 built-in tools, skills, subag
 
 - **Multi-provider** — Anthropic, OpenAI, Codex (via OAuth), Gemini, DeepSeek, Kimi, GLM, MiniMax, OpenCode Go, Yolo-Auto, and Amazon Bedrock and any OpenAI-compatible endpoint. Switch with `/model`.
 - **12 built-in tools** — `read_file`, `write_file`, `edit_file`, `memory_write`, `glob`, `grep`, `bash`, `web_fetch`, `ask_user`, `todo_write`, `delegate_task`, and `call_mcp_tool`. Core coding tools stay deliberately lean.
-- **Hashline editing** — `read_file` prefixes every line with an `N:HASH|` anchor (line number + 3-character FNV-1a hash of the line), and `edit_file` applies a multi-op `ops[]` array validated against one file snapshot, atomically — stale anchors are rejected instead of editing drifted content. Inspired by [pi-hashline-edit](https://pi.dev/packages/pi-hashline-edit).
 - **MCP (Model Context Protocol)** — Connect external tool providers from `~/.keen/mcp/configs.json` (or a file selected with `--mcp-config <file_path>`) over streamable HTTP or stdio, with `none`, `api_key`, or browser-based `oauth` auth. Connect and inspect servers with `/mcp`. See [docs/mcp-servers.md](docs/mcp-servers.md).
 - **Skill-driven MCP servers** — Each connected MCP server generates an ordinary skill (`mcp:<server>`) with a tool table and JSON schemas, so tool discovery stays prompt-efficient and detailed schemas load on demand. No tool-search-tool needed to discover MCP tools. See [docs/skill-driven-mcp-impl.md](docs/skill-driven-mcp-impl.md).
 - **Skills system** — User-defined skills discovered from project and home directories (`.agents/skills`, `.keen/skills`, `.claude/skills`), activated as slash commands and managed with `/skills`. Bundled `commit` and `review` utility skills ship out of the box. See [docs/skills-system.md](docs/skills-system.md).
@@ -225,11 +224,11 @@ Yolo-Auto uses an API key against `https://yolo-auto.com/v1` and ships the `yolo
 
 Keen Code aims to support minimal set of useful tools for coding. Currently, these tools are built in:
 
-- `read_file` — read a UTF-8 text file with `N:HASH|` line anchors
+- `read_file` — read a UTF-8 text file with `N|` line numbers
 - `glob` — find files by glob patterns
 - `grep` — search for text patterns in files
 - `write_file` — create or overwrite files
-- `edit_file` — hash-anchored multi-op edits (`LINE:HASH` anchors in one `ops` array, applied atomically)
+- `edit_file` — exact `old_text`/`new_text` replacements in one `edits` array, applied atomically
 - `memory_write` — add, update, or remove entries in persistent global or project memory
 - `bash` — run shell commands
 - `web_fetch` — fetch a URL and return the content as text (HTML converted to Markdown)
