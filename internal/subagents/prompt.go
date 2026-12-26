@@ -34,7 +34,7 @@ func (r *Runner) childPrompt(profile Profile) string {
 	if value := strings.TrimSpace(profile.Instructions); value != "" {
 		parts = append(parts, "# Profile Instructions\n\n"+value)
 	}
-	parts = append(parts, childSecurityPrompt, fmt.Sprintf("Working directory: %s", r.WorkingDir))
+	parts = append(parts, childSecurityPrompt)
 	if r.ProjectContext != nil {
 		if value := strings.TrimSpace(r.ProjectContext()); value != "" {
 			parts = append(parts, value)
@@ -45,7 +45,7 @@ func (r *Runner) childPrompt(profile Profile) string {
 			parts = append(parts, value)
 		}
 	}
-	parts = append(parts, childBoundaryPrompt)
+	parts = append(parts, childBoundaryPrompt, fmt.Sprintf("Working directory: %s", r.WorkingDir))
 	return strings.Join(parts, "\n\n")
 }
 

@@ -41,23 +41,12 @@ func (t *WebFetchTool) Name() string {
 }
 
 func (t *WebFetchTool) Description() string {
-	return `Fetch content from a URL and return it as text.
+	return `Fetch a URL and return its content as text: HTML is converted to Markdown, and other types (JSON, plain text, XML) are returned as-is.
 
 Use this through the tool API whenever you say you will fetch, open, read, check, or inspect a URL or public web content. Do not merely describe fetching web content in assistant text.
 
-HTML pages are automatically converted to Markdown for readability. Other content
-types (JSON, plain text, XML) are returned as-is.
-
-Use this for: reading documentation, fetching API specs, checking URLs, reading
-README files from GitHub, or any public web content.
-
-Limitations:
-- JavaScript-rendered pages (SPAs) will return the pre-JS skeleton, not the
-  dynamically loaded content.
-- Auth-gated pages will return a redirect or login page.
-- If the result is very large, the full output is saved to a file and the response includes
-  truncated: true, artifact_path, and a preview in content. Use read_file with offset/limit or
-  grep with path set to artifact_path to inspect the saved result incrementally.`
+- JavaScript-rendered pages return only the pre-JS skeleton. Auth-gated pages return a redirect or login page.
+- A very large result is saved to a file, and the response includes truncated: true, artifact_path, and a preview in content. Inspect artifact_path with grep, or read_file with offset and limit.`
 }
 
 func (t *WebFetchTool) InputSchema() map[string]any {

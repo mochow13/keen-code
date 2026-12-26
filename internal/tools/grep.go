@@ -46,24 +46,15 @@ func (t *GrepTool) Name() string {
 }
 
 func (t *GrepTool) Description() string {
-	return `Search for text patterns in files recursively after filesystem policy + user permission checks.
+	return `Search file contents recursively for a regex after filesystem policy + user permission checks.
 
 Use this through the tool API whenever you say you will search, grep, look for references, find definitions, inspect usages, or check where something appears. Do not merely describe searching in assistant text.
 
-Use this to find specific text, function definitions, imports, or references across files.
-Do not use this when you already know the file — use read_file instead.
-
-Tips:
-- Escape regex metacharacters when searching for literal strings
-- Narrow your search with path and include to avoid scanning the entire tree 
-- Batch related grep searches in parallel when exploring a topic
-- Use grep for discovery, then read only the most relevant files
-- Do not repeatedly grep to exhaust all matches unless the user asks for exhaustive coverage
-- If there are many matches, narrow by path/include before reading files
-- Use output_mode=file first when you only need candidate files
-- Results are capped at 1000 matches. Use include and path to stay within this limit
-- Structured content matches include line_number and line_hash; the pair forms a LINE:HASH edit_file anchor. Read nearby context when you need it.
-- LLM responses may include common_prefix. Prepend it to every file path. Content-mode matches may be grouped by relative file path, with each match retaining line_number, line, and line_hash.`
+- This is the way to find specific content, including inside one large file, log, or data file: set path to that file, then read_file only the matching range with offset and limit.
+- Narrow with path and include. Use output_mode=file when you only need candidate files. Results are capped at 1000 matches.
+- Escape regex metacharacters for literal searches. Batch related searches in parallel. Do not grep repeatedly to exhaust every match unless asked.
+- Content matches include line_number and line_hash; together they form a LINE:HASH edit_file anchor.
+- Responses may include common_prefix: prepend it to every file path. Content matches may be grouped by relative file path.`
 }
 
 func (t *GrepTool) InputSchema() map[string]any {

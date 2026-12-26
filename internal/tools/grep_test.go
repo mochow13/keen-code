@@ -780,3 +780,24 @@ func TestGrepTool_Execute_LargeFileSkipped(t *testing.T) {
 	}
 
 }
+
+func TestGrepTool_Execute_SingleFilePath(t *testing.T) {
+	tmpDir := t.TempDir()
+	tool := NewGrepTool(filesystem.NewGuard(tmpDir, nil), nil)
+	target := filepath.Join(tmpDir, "app.log")
+	if err := os.WriteFile(target, []byte("INFO ok\nWARN slow\nINFO ok\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tmpDir, "other.log"), []byte("WARN elsewhere\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := tool.Execute(context.Background(), map[string]any{"pattern": "WARN", "path": target})
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	matches := result.(map[string]any)["matches"].([]map[string]any)
+	if len(matches) != 1 || matches[0]["line_number"] != 2 {
+		t.Fatalf("matches = %#v, want only line 2 of app.log", matches)
+	}
+}

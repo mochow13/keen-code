@@ -51,22 +51,14 @@ func (t *CallMCPTool) Description() string {
 
 Use this through the tool API whenever you say you will call, query, use, or check an MCP server or MCP tool. Do not merely describe MCP tool usage in assistant text.
 
-Before calling, you must read the server's skill file to discover available tools, then you must read
-the tool's schema file to understand the required arguments:
-- Skill file:   ~/.keen/skills/mcp:<server>/SKILL.md
-- Schema file:  ~/.keen/skills/mcp:<server>/schemas/<tool>.json
+Before calling, read the server's skill file to find its tools, then the tool's schema file for its arguments:
+- Skill file:  ~/.keen/skills/mcp:<server>/SKILL.md
+- Schema file: ~/.keen/skills/mcp:<server>/schemas/<tool>.json
 
-IMPORTANT:
-- Use the bare configured server name, for example "context7", not the skill name
-  "mcp:context7" and not a combined path like "mcp:context7/resolve-library-id".
-- Use the exact MCP tool name as it appears in the skill's "Available tools"
-  table, for example "resolve-library-id". Do not guess, abbreviate, or
-  transform names (e.g. swap "-" for "_"). If a call fails with "tool not
-  found", re-read the skill file and use a name from that table.
+- server is the bare configured name, for example "context7": not "mcp:context7" and not "mcp:context7/resolve-library-id".
+- tool is the exact name from the skill's "Available tools" table, for example "resolve-library-id". Do not guess or transform names (such as "-" to "_"). On "tool not found", re-read the skill file.
 - Arguments must match the tool's input schema exactly.
-- If the result is very large, the full output is saved to a file and the response includes
-  truncated: true, artifact_path, and a preview in content. Use read_file with offset/limit or
-  grep with path set to artifact_path to inspect the saved result incrementally.`
+- A very large result is saved to a file, and the response includes truncated: true, artifact_path, and a preview in content. Inspect artifact_path with grep, or read_file with offset and limit.`
 }
 
 func (t *CallMCPTool) InputSchema() map[string]any {

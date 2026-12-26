@@ -31,6 +31,19 @@ func TestBuild_ContainsWorkingDir(t *testing.T) {
 	}
 }
 
+func TestBuild_WorkingDirIsLastForCacheStability(t *testing.T) {
+	skills := "# Skills\n\n- demo"
+	first := Build(t.TempDir(), skills, "")
+	second := Build(t.TempDir(), skills, "")
+	prefix, _, ok := strings.Cut(first, "\n\nWorking directory: ")
+	if !ok || !strings.HasPrefix(second, prefix+"\n\nWorking directory: ") {
+		t.Fatalf("prompts for different directories must share everything before the working directory:\n%s\n---\n%s", first, second)
+	}
+	if !strings.Contains(prefix, skills) {
+		t.Fatal("skills catalog must come before the working directory")
+	}
+}
+
 func TestBuild_AgentsMd_Found(t *testing.T) {
 	dir := t.TempDir()
 	content := "## My Project\nSome instructions here."
