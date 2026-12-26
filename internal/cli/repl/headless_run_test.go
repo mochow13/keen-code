@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/mochow13/keen-code/internal/agentcore"
 	replstream "github.com/mochow13/keen-code/internal/cli/repl/stream"
 	"github.com/mochow13/keen-code/internal/llm/core"
@@ -621,4 +622,38 @@ func containsOrderedSuffix(got []string, want []string) bool {
 		}
 	}
 	return true
+}
+
+func TestRunHeadless_RequestUsagePreservesAllRequests(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		t.Run(fmt.Sprint(fail), func(t *testing.T) {
+			workingDir := setupHeadlessTestHome(t)
+			first := &core.TokenUsage{InputTokens: 100, OutputTokens: 10, TotalTokens: 110, CacheReadTokens: 50}
+			last := &core.TokenUsage{InputTokens: 200, OutputTokens: 20, TotalTokens: 220}
+			terminal := core.StreamEvent{Type: core.StreamEventTypeDone}
+			if fail {
+				terminal = core.StreamEvent{Type: core.StreamEventTypeError, Error: errors.New("provider failed")}
+			}
+			client := &recordingHeadlessClient{events: []core.StreamEvent{
+				{Type: core.StreamEventTypeUsage, Usage: first},
+				{Type: core.StreamEventTypeUsage, Usage: last},
+				terminal,
+			}}
+			var out bytes.Buffer
+			result, err := RunHeadless(context.Background(), HeadlessRunOptions{
+				WorkingDir: workingDir, Config: headlessTestConfig(), Client: client,
+				Prompt: "inspect", Format: HeadlessFormatJSON, Out: &out,
+			})
+			if (err != nil) != fail {
+				t.Fatalf("error = %v", err)
+			}
+			if result.Usage.InputTokens != 200 || len(result.RequestUsage) != 2 || result.RequestUsage[0].InputTokens != 100 {
+				t.Fatalf("unexpected usage: %+v", result)
+			}
+			var decoded HeadlessRunResult
+			if err := json.Unmarshal(out.Bytes(), &decoded); err != nil || len(decoded.RequestUsage) != 2 {
+				t.Fatalf("JSON request usage missing: %s (%v)", out.String(), err)
+			}
+		})
+	}
 }

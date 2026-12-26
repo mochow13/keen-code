@@ -48,10 +48,11 @@ type HeadlessRunOptions struct {
 }
 
 type HeadlessRunResult struct {
-	SessionID         string         `json:"session_id"`
-	OpenCodeSessionID string         `json:"opencode_session_id"`
-	Text              string         `json:"text"`
-	Usage             *headlessUsage `json:"usage,omitempty"`
+	SessionID         string           `json:"session_id"`
+	OpenCodeSessionID string           `json:"opencode_session_id"`
+	Text              string           `json:"text"`
+	Usage             *headlessUsage   `json:"usage,omitempty"`
+	RequestUsage      []*headlessUsage `json:"request_usage"`
 }
 
 type headlessUsage struct {
@@ -90,8 +91,18 @@ func RunHeadless(ctx context.Context, opts HeadlessRunOptions) (*HeadlessRunResu
 	agentCore := agentcore.New(opts.Client, opts.WorkingDir, opts.Config, opts.GlobalConfig)
 	permissionRequester := replpermissions.NewAutoApproveRequester()
 	diffEmitter := repltooling.NewDiffEmitter()
+	requestUsage := make([]*headlessUsage, 0)
+	recordSubagentUsage := func(record usage.Record) {
+		appendUsageRecord(record)
+		requestUsage = append(requestUsage, &headlessUsage{
+			InputTokens: record.Input, OutputTokens: record.Output,
+			ReasoningTokens: record.Reasoning, CacheReadTokens: record.CacheRead,
+			CacheWriteTokens: record.CacheWrite, CachedTokens: record.CacheRead + record.CacheWrite,
+			TotalTokens: record.Input + record.Output,
+		})
+	}
 	subagentUsage := make(chan usage.Record, 64)
-	defer drainUsageRecords(subagentUsage, appendUsageRecord)
+	defer drainUsageRecords(subagentUsage, recordSubagentUsage)
 	_ = agentCore.SetupTools(ctx, permissionRequester, diffEmitter, nil, opts.MCPRuntime, false, subagentUsage)
 
 	sessions, err := app.NewSession(agentCore, opts.WorkingDir)
@@ -128,13 +139,14 @@ func RunHeadless(ctx context.Context, opts HeadlessRunOptions) (*HeadlessRunResu
 			handler.HandleDiff(diffReq.Lines)
 			close(diffReq.Done)
 		case record := <-subagentUsage:
-			appendUsageRecord(record)
+			recordSubagentUsage(record)
 		case event, ok := <-eventCh:
+			drainUsageRecords(subagentUsage, recordSubagentUsage)
 			if !ok {
 				if ctx.Err() != nil {
-					return failHeadlessRun(opts.Out, format, sessions, handler, turn, completedText.String(), lastUsage, ctx.Err())
+					return failHeadlessRun(opts.Out, format, sessions, handler, turn, completedText.String(), lastUsage, ctx.Err(), requestUsage)
 				}
-				return finishHeadlessRun(opts.Out, format, opts.CompletionSignal, sessions, handler, turn, completedText.String(), lastUsage)
+				return finishHeadlessRun(opts.Out, format, opts.CompletionSignal, sessions, handler, turn, completedText.String(), lastUsage, requestUsage)
 			}
 			switch event.Type {
 			case agentcore.StreamEventTypeChunk:
@@ -151,6 +163,9 @@ func RunHeadless(ctx context.Context, opts HeadlessRunOptions) (*HeadlessRunResu
 				progress.writeToolEnd(event.ToolCall)
 			case agentcore.StreamEventTypeUsage:
 				lastUsage = event.Usage
+				if event.Usage != nil {
+					requestUsage = append(requestUsage, cloneHeadlessUsage(event.Usage))
+				}
 				if opts.Config != nil {
 					if record, ok := makeUsageRecord(opts.Config.Provider, opts.Config.Model, event.Usage); ok {
 						appendUsageRecord(record)
@@ -160,6 +175,9 @@ func RunHeadless(ctx context.Context, opts HeadlessRunOptions) (*HeadlessRunResu
 				handler.RewindForRetry()
 				progress.newLine()
 			case agentcore.StreamEventTypeAutoCompactionApplied:
+				if event.AutoCompaction != nil && event.AutoCompaction.Usage != nil {
+					requestUsage = append(requestUsage, cloneHeadlessUsage(event.AutoCompaction.Usage))
+				}
 				if event.AutoCompaction != nil && opts.Config != nil {
 					if record, ok := makeUsageRecord(opts.Config.Provider, opts.Config.Model, event.AutoCompaction.Usage); ok {
 						appendUsageRecord(record)
@@ -178,14 +196,15 @@ func RunHeadless(ctx context.Context, opts HeadlessRunOptions) (*HeadlessRunResu
 				}
 				lastUsage = nil
 			case agentcore.StreamEventTypeDone:
-				return finishHeadlessRun(opts.Out, format, opts.CompletionSignal, sessions, handler, turn, completedText.String(), lastUsage)
+				return finishHeadlessRun(opts.Out, format, opts.CompletionSignal, sessions, handler, turn, completedText.String(), lastUsage, requestUsage)
 			case agentcore.StreamEventTypeIncomplete:
-				return failHeadlessRun(opts.Out, format, sessions, handler, turn, completedText.String(), lastUsage, event.Error)
+				return failHeadlessRun(opts.Out, format, sessions, handler, turn, completedText.String(), lastUsage, event.Error, requestUsage)
 			case agentcore.StreamEventTypeError:
-				return failHeadlessRun(opts.Out, format, sessions, handler, turn, completedText.String(), lastUsage, event.Error)
+				return failHeadlessRun(opts.Out, format, sessions, handler, turn, completedText.String(), lastUsage, event.Error, requestUsage)
 			}
 		case <-ctx.Done():
-			return failHeadlessRun(opts.Out, format, sessions, handler, turn, completedText.String(), lastUsage, ctx.Err())
+			drainUsageRecords(subagentUsage, recordSubagentUsage)
+			return failHeadlessRun(opts.Out, format, sessions, handler, turn, completedText.String(), lastUsage, ctx.Err(), requestUsage)
 		}
 	}
 }
@@ -266,6 +285,7 @@ func finishHeadlessRun(
 	turn *app.Turn,
 	completedText string,
 	usage *agentcore.TokenUsage,
+	requestUsage []*headlessUsage,
 ) (*HeadlessRunResult, error) {
 	segments := handler.Snapshot()
 	_, currentResponse := handler.HandleDone()
@@ -283,6 +303,7 @@ func finishHeadlessRun(
 		OpenCodeSessionID: strings.ReplaceAll(sessions.CurrentID(), "-", ""),
 		Text:              completedText + currentResponse,
 		Usage:             cloneHeadlessUsage(usage),
+		RequestUsage:      requestUsage,
 	}
 	if err := writeHeadlessResult(out, format, result); err != nil {
 		return result, err
@@ -302,6 +323,7 @@ func failHeadlessRun(
 	completedText string,
 	usage *agentcore.TokenUsage,
 	err error,
+	requestUsage []*headlessUsage,
 ) (*HeadlessRunResult, error) {
 	if err == nil {
 		err = fmt.Errorf("LLM stream incomplete")
@@ -320,6 +342,7 @@ func failHeadlessRun(
 		OpenCodeSessionID: strings.ReplaceAll(sessions.CurrentID(), "-", ""),
 		Text:              completedText + partialResponse,
 		Usage:             cloneHeadlessUsage(usage),
+		RequestUsage:      requestUsage,
 	}
 	if writeErr := writeHeadlessResult(out, format, result); writeErr != nil {
 		return result, fmt.Errorf("%w; failed to write partial result: %v", err, writeErr)
