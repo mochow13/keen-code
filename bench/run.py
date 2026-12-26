@@ -142,6 +142,8 @@ def parse_pi(stdout: str) -> dict:
         except json.JSONDecodeError:
             continue
         session_id = session_id or event.get("sessionId") or event.get("session_id")
+        if event.get("type") == "session":
+            session_id = session_id or event.get("id")
         message = event.get("message") or {}
         if event.get("type") == "message_end" and message.get("role") == "assistant" and isinstance(message.get("content"), list):
             for block in message["content"]:

@@ -260,3 +260,8 @@ should not quietly burn it.
   fixed-discount totals, case-insensitive SKU search and name-versus-tag
   ranking, and repeated returns without extra restocking or history changes.
   Task prompts and the fixture are unchanged.
+
+- 2026-12-26 (smoke validation): Pi emits its session ID as `id` in the
+  `session` event. Added that parser mapping and a continuation regression
+  test after the first smoke attempt stopped before Pi's second turn.
+  Smoke outputs remain diagnostic only, not publishable benchmark results.

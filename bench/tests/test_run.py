@@ -47,6 +47,20 @@ class ParserTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             bench.parse_opencode(json.dumps({"type": "permission.asked", "sessionID": "s"}))
 
+    def test_parse_pi_session_event(self):
+        events = [
+            {"type": "session", "version": 3, "id": "bench-session"},
+            {"type": "message_end", "message": {
+                "role": "assistant", "content": [{"type": "text", "text": "done"}],
+                "usage": {"input": 100, "output": 20, "totalTokens": 120},
+            }},
+        ]
+        parsed = bench.parse_pi("\n".join(json.dumps(event) for event in events))
+        self.assertEqual(parsed["session_id"], "bench-session")
+        config = {"command": ["new"], "command_with_session": ["resume", "{session}"]}
+        self.assertEqual(bench.build_command(config, {}, "prompt", parsed["session_id"], "task", 1),
+                         ["resume", "bench-session"])
+
     def test_cost(self):
         usage = {"input": 1_000_000, "output": 500_000, "reasoning": 0,
                  "cache_read": 0, "cache_write": 0, "total": 1_500_000}
