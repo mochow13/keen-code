@@ -52,7 +52,7 @@ func (t *GrepTool) Description() string {
 - This is the way to find specific content, including inside one large file, log, or data file: set path to that file, then read_file only the matching range with offset and limit.
 - Narrow with path and include. Use output_mode=file when you only need candidate files. Results stop at 100 matches.
 - Escape regex metacharacters for literal searches. Batch related searches in parallel. Do not grep repeatedly to exhaust every match unless asked.
-- Matches are grouped under each file as "N:HASH|line", the same LINE:HASH anchors read_file gives, usable directly in edit_file. When a "Paths under <dir>" line leads the result, file paths are relative to that directory.`
+- Matches are grouped under each file as "N|line". When a "Paths under <dir>" line leads the result, file paths are relative to that directory.`
 }
 
 func (t *GrepTool) InputSchema() map[string]any {
@@ -381,7 +381,6 @@ func (s *fileSearcher) scanContentForMatches(path string, content []byte) ([]map
 				"file":        path,
 				"line_number": lineNumber,
 				"line":        line,
-				"line_hash":   computeLineHash([]byte(line)),
 			})
 		}
 	}

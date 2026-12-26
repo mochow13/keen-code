@@ -115,8 +115,7 @@ func grepMatchesText(result map[string]any) any {
 	for i, match := range matches {
 		lineNumber, numberOK := match["line_number"].(int)
 		line, lineOK := match["line"].(string)
-		hash, hashOK := match["line_hash"].(string)
-		if !numberOK || !lineOK || !hashOK {
+		if !numberOK || !lineOK {
 			return result
 		}
 		var entry strings.Builder
@@ -130,7 +129,7 @@ func grepMatchesText(result map[string]any) any {
 		if runes := []rune(line); len(runes) > maxMatchLineLength {
 			line = string(runes[:maxMatchLineLength]) + "... (line truncated)"
 		}
-		fmt.Fprintf(&entry, "%d:%s|%s\n", lineNumber, hash, line)
+		fmt.Fprintf(&entry, "%d|%s\n", lineNumber, line)
 		if shown > 0 && sb.Len()+entry.Len() > maxMatchTextBytes {
 			truncated = true
 			break

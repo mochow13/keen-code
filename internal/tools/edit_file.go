@@ -6,25 +6,16 @@ import (
 	"fmt"
 	"log/slog"
 	"sort"
+	"strings"
 
 	"github.com/mochow13/keen-code/internal/filesystem"
 	"github.com/mochow13/keen-code/internal/linediff"
 	"github.com/mochow13/keen-code/internal/memory"
 )
 
-const (
-	opReplace      = "replace"
-	opInsertAfter  = "insert_after"
-	opInsertBefore = "insert_before"
-	opInsertHead   = "insert_head"
-	opInsertTail   = "insert_tail"
-)
-
-type EditOp struct {
-	Op    string
-	Start string
-	End   string
-	Text  string
+type TextEdit struct {
+	OldText string
+	NewText string
 }
 
 type EditFileTool struct {
@@ -46,15 +37,11 @@ func (t *EditFileTool) Name() string {
 }
 
 func (t *EditFileTool) Description() string {
-	return `Edit an existing file with hash-anchored operations. Use write_file to create a file or replace all of it.
+	return `Edit an existing file by exact text replacement. Use write_file to create a file or replace all of it.
 
-Each op addresses lines by LINE:HASH anchors (line number + 3-character hash) from read_file or grep output:
-- replace (default): replace the start line, or the inclusive start..end range, with text. Empty text deletes it.
-- insert_after / insert_before: insert text after or before the start line.
-- insert_head / insert_tail: insert text at the start or end of the file; no anchor.
-
-- Put every edit to one file in one ops array: all anchors are checked against one file snapshot and applied atomically. Different files can be edited in separate calls in the same turn.
-- Anchors go stale once a file changes. Re-read before a later edit to the same file, and after a hash mismatch re-read the affected lines and retry.`
+- Each edits[].old_text must match exactly one region of the original file, including whitespace and indentation, and must not overlap another edit. Every edit is matched against the original file, not applied in sequence.
+- Put every change to one file in one call. Merge nearby changes into one edit; keep old_text short but unique, without large unchanged regions.
+- Copy old_text from file content without read_file or grep line-number prefixes.`
 }
 
 func (t *EditFileTool) InputSchema() map[string]any {
@@ -65,35 +52,27 @@ func (t *EditFileTool) InputSchema() map[string]any {
 				"type":        "string",
 				"description": "Absolute or relative path to the file to edit",
 			},
-			"ops": map[string]any{
+			"edits": map[string]any{
 				"type":     "array",
 				"minItems": 1,
 				"items": map[string]any{
 					"type": "object",
 					"properties": map[string]any{
-						"op": map[string]any{
+						"old_text": map[string]any{
 							"type":        "string",
-							"enum":        []string{opReplace, opInsertAfter, opInsertBefore, opInsertHead, opInsertTail},
-							"description": "Defaults to replace",
+							"description": "Exact text to replace; unique in the original file",
 						},
-						"start": map[string]any{
+						"new_text": map[string]any{
 							"type":        "string",
-							"description": "LINE:HASH anchor; required except for insert_head and insert_tail",
-						},
-						"end": map[string]any{
-							"type":        "string",
-							"description": "Inclusive end LINE:HASH anchor of a replace range",
-						},
-						"text": map[string]any{
-							"type":        "string",
-							"description": "Replacement or inserted text; may be multiline",
+							"description": "Replacement text; empty deletes old_text",
 						},
 					},
+					"required":             []string{"old_text", "new_text"},
 					"additionalProperties": false,
 				},
 			},
 		},
-		"required":             []string{"path", "ops"},
+		"required":             []string{"path", "edits"},
 		"additionalProperties": false,
 	}
 }
@@ -110,10 +89,10 @@ func (t *EditFileTool) ValidateInput(_ context.Context, input any) error {
 		}
 		return fmt.Errorf("invalid input: path must be a non-empty string")
 	}
-	if _, exists := params["ops"]; !exists {
-		return missingEditFileParameter("ops")
+	if _, exists := params["edits"]; !exists {
+		return missingEditFileParameter("edits")
 	}
-	if _, err := parseEditOps(params["ops"]); err != nil {
+	if _, err := parseTextEdits(params["edits"]); err != nil {
 		return err
 	}
 	return nil
@@ -123,37 +102,100 @@ func missingEditFileParameter(name string) error {
 	return missingRequiredParameter(
 		EditFileToolName,
 		name,
-		`{"path":"<existing file path>","ops":[{"start":"1:a3f","text":"<replacement text>"}]}`,
-		"Read the file first; put all edits to one file in one ops array, validated against one snapshot and applied atomically",
+		`{"path":"<existing file path>","edits":[{"old_text":"<exact current text>","new_text":"<replacement text>"}]}`,
+		"Put all edits to one file in one edits array; each old_text must be unique in the file",
 	)
 }
 
-func applyEditOps(content []byte, ops []EditOp) ([]byte, error) {
-	validated, err := validateEditOps(content, ops)
-	if err != nil {
-		return nil, err
+func parseTextEdits(input any) ([]TextEdit, error) {
+	items, ok := input.([]any)
+	if !ok {
+		return nil, fmt.Errorf("invalid input: edits must be an array of {old_text, new_text} objects")
 	}
-	sort.SliceStable(validated, func(i, j int) bool {
-		if validated[i].start != validated[j].start {
-			return validated[i].start > validated[j].start
+	if len(items) == 0 {
+		return nil, fmt.Errorf("invalid input: edits must contain at least one edit")
+	}
+	edits := make([]TextEdit, 0, len(items))
+	for i, item := range items {
+		obj, ok := item.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("invalid input: edits[%d] must be an object with old_text and new_text", i)
 		}
-		return validated[i].end > validated[j].end
-	})
-
-	lines := splitRawLines(content)
-	work := make([][]byte, len(lines))
-	copy(work, lines)
-	for _, v := range validated {
-		ins := splitRawLines([]byte(v.op.Text))
-		head := work[:v.start]
-		tail := work[v.end:]
-		merged := make([][]byte, 0, len(head)+len(ins)+len(tail))
-		merged = append(merged, head...)
-		merged = append(merged, ins...)
-		merged = append(merged, tail...)
-		work = merged
+		oldText, ok := obj["old_text"].(string)
+		if !ok {
+			return nil, fmt.Errorf("invalid input: edits[%d].old_text must be a string", i)
+		}
+		if oldText == "" {
+			return nil, fmt.Errorf("invalid input: edits[%d].old_text must not be empty", i)
+		}
+		newText, ok := obj["new_text"].(string)
+		if !ok {
+			return nil, fmt.Errorf("invalid input: edits[%d].new_text must be a string", i)
+		}
+		for key := range obj {
+			if key != "old_text" && key != "new_text" {
+				return nil, fmt.Errorf("invalid input: edits[%d] has unknown field %q", i, key)
+			}
+		}
+		edits = append(edits, TextEdit{OldText: oldText, NewText: newText})
 	}
-	return joinLines(work, content), nil
+	return edits, nil
+}
+
+type matchedEdit struct {
+	index int
+	start int
+	end   int
+	text  string
+}
+
+func applyTextEdits(content []byte, edits []TextEdit) ([]byte, error) {
+	original := string(content)
+	// Match in LF space so edits written with \n apply to CRLF files.
+	crlf := strings.Contains(original, "\r\n")
+	base := original
+	if crlf {
+		base = strings.ReplaceAll(original, "\r\n", "\n")
+	}
+
+	matches := make([]matchedEdit, 0, len(edits))
+	for i, edit := range edits {
+		oldText := strings.ReplaceAll(edit.OldText, "\r\n", "\n")
+		newText := strings.ReplaceAll(edit.NewText, "\r\n", "\n")
+		switch count := strings.Count(base, oldText); count {
+		case 0:
+			return nil, fmt.Errorf("edits[%d]: old_text not found; it must match the current file exactly, including whitespace and indentation", i)
+		case 1:
+		default:
+			return nil, fmt.Errorf("edits[%d]: old_text matches %d places; add surrounding lines to make it unique", i, count)
+		}
+		start := strings.Index(base, oldText)
+		matches = append(matches, matchedEdit{index: i, start: start, end: start + len(oldText), text: newText})
+	}
+
+	sort.Slice(matches, func(i, j int) bool { return matches[i].start < matches[j].start })
+	for i := 1; i < len(matches); i++ {
+		if matches[i].start < matches[i-1].end {
+			return nil, fmt.Errorf("edits[%d] and edits[%d] overlap; merge them into one edit", matches[i-1].index, matches[i].index)
+		}
+	}
+
+	var sb strings.Builder
+	last := 0
+	for _, m := range matches {
+		sb.WriteString(base[last:m.start])
+		sb.WriteString(m.text)
+		last = m.end
+	}
+	sb.WriteString(base[last:])
+	result := sb.String()
+	if result == base {
+		return nil, fmt.Errorf("edits made no change to the file")
+	}
+	if crlf {
+		result = strings.ReplaceAll(result, "\n", "\r\n")
+	}
+	return []byte(result), nil
 }
 
 func (t *EditFileTool) Execute(ctx context.Context, input any) (any, error) {
@@ -166,7 +208,7 @@ func (t *EditFileTool) Execute(ctx context.Context, input any) (any, error) {
 	slog.Debug(EditFileToolName, "request", string(requestJSON))
 
 	path := params["path"].(string)
-	ops, err := parseEditOps(params["ops"])
+	edits, err := parseTextEdits(params["edits"])
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +229,7 @@ func (t *EditFileTool) Execute(ctx context.Context, input any) (any, error) {
 	}
 	oldContent := string(contentBytes)
 
-	finalContent, err := applyEditOps(contentBytes, ops)
+	finalContent, err := applyTextEdits(contentBytes, edits)
 	if err != nil {
 		return nil, err
 	}

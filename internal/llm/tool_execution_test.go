@@ -94,14 +94,14 @@ func TestExecuteValidatedTool_SendsReadFileAsPlainText(t *testing.T) {
 	if err != nil || !started {
 		t.Fatalf("execute tool: err = %v, started = %v", err, started)
 	}
-	if output != "1:abc|content" {
+	if output != "1|content" {
 		t.Fatalf("LLM result = %#v, want plain file text", output)
 	}
 	if tool.output["bytes_read"] != 12 || tool.output["lines_read"] != 1 {
 		t.Fatalf("tool output was modified: %#v", tool.output)
 	}
 	activity := historicalToolActivity(tool.Name(), nil, tool.output, output, nil)
-	if got := history.ToolResult(activity); got != "1:abc|content" {
+	if got := history.ToolResult(activity); got != "1|content" {
 		t.Fatalf("history must retain the LLM-only output: %s", got)
 	}
 }
@@ -118,7 +118,7 @@ func (t *readFileMetadataTool) InputSchema() map[string]any { return map[string]
 
 func (t *readFileMetadataTool) Execute(_ context.Context, _ any) (any, error) {
 	t.output = map[string]any{
-		"content":     "1:abc|content",
+		"content":     "1|content",
 		"offset":      1,
 		"bytes_read":  12,
 		"lines_read":  1,

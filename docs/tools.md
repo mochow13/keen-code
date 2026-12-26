@@ -26,7 +26,7 @@ The registry manages all available tools and converts them to provider-specific 
 |------|---------|----------------|
 | `read_file` | Read file contents | `path`, `offset`, `limit` |
 | `write_file` | Create/overwrite files | `path`, `content` |
-| `edit_file` | Hash-anchored multi-op edits | `path`, `ops` |
+| `edit_file` | Exact text replacements | `path`, `edits` |
 | `glob` | Find files by pattern | `pattern`, `path` |
 | `grep` | Search file contents | `pattern`, `path`, `include` |
 | `bash` | Execute shell commands | `command`, `isDangerous`, `summary` |
@@ -59,14 +59,12 @@ Each call returns at most `limit` lines and at most 32 KB of formatted output, a
 - Binary files are rejected
 - Long lines are truncated to 1000 runes to keep tool results bounded
 
-**Anchors**
-
-Every displayed line is prefixed with an `N:HASH|` anchor: the 1-based line number and a three-character FNV-1a hash of that line's full raw content (excluding the line-ending delimiter; a CRLF `\r` is part of the delimiter). The hash is computed before display truncation, so it always covers the complete line and stays valid for `edit_file`. A terminal line ending creates no extra empty line, and there is no file-level hash footer.
+Every displayed line is prefixed with `N|`, its 1-based line number. A terminal line ending creates no extra empty line, and a CRLF `\r` is not displayed.
 
 **Returns:**
 ```json
 {
-  "content": "1:69c|package main\n2:811|\n3:9a9|import \"fmt\"",
+  "content": "1|package main\n2|\n3|import \"fmt\"",
   "offset": 1,
   "bytes_read": 34,
   "lines_read": 3,
@@ -110,7 +108,7 @@ type WriteFileTool struct {
 
 ## edit_file
 
-Performs hash-anchored multi-op edits on existing files.
+Edits an existing file by exact text replacement.
 
 ```go
 type EditFileTool struct {
@@ -122,62 +120,33 @@ type EditFileTool struct {
 
 **Parameters:**
 - `path` (string, required): Target file path
-- `ops` (array, required, non-empty): Edit operations for this one file. Every anchor validates against one file snapshot and the ops apply atomically.
-
-**Op fields:**
-- `op` (string, optional): `replace` (default), `insert_after`, `insert_before`, `insert_head`, or `insert_tail`
-- `start` (string, optional): `LINE:HASH` anchor. Required for `replace`, `insert_after`, and `insert_before`; not used by `insert_head`/`insert_tail`.
-- `end` (string, optional): Inclusive end `LINE:HASH` anchor for a range replacement; allowed only for `replace`.
-- `text` (string, optional): Replacement or inserted text; may be multiline; empty text deletes a `replace` range.
-
-**Anchors**
-
-Anchors come from `read_file` output (`N:HASH|` prefixes) or `grep` matches (`line_number` + `line_hash`). The line number is 1-based; the hash is the first three lowercase hex characters of an FNV-1a 32-bit digest over the line's raw content bytes, excluding the line-ending delimiter (a CRLF `\r` is part of the delimiter). There is **no file-level hash**: an unrelated change elsewhere in the file does not invalidate a valid local anchor.
+- `edits` (array, required, non-empty): `{old_text, new_text}` replacements for this one file
 
 **Behavior:**
 - File must already exist
-- All ops validate against one immutable pre-edit snapshot before anything is written: every anchor must be in range and hash-match its current line, overlapping replace ranges are rejected, and insertions at the same position are rejected
-- Validated ops apply bottom-up and the final content is written atomically (temporary file + rename)
-- Reversed `start`/`end` range anchors are normalized
-- Only `insert_head` is valid for an empty file
-- A plain full-file unified diff is emitted via `DiffEmitter` before any permission prompt and before writing
+- Every `old_text` is matched against the original file, not applied in sequence. Each must be non-empty, match exactly one place, and not overlap another edit; otherwise the whole call fails and nothing is written
+- Matching is exact; for a CRLF file, `\n` in `old_text`/`new_text` matches and writes `\r\n`
+- An edit set that leaves the file unchanged is rejected
+- The final content is written atomically (temporary file + rename)
+- A full-file unified diff is emitted via `DiffEmitter` before any permission prompt and before writing
 - Memory files are secret-scanned before permission and writing
 
-**Example — single-line replacement and insertion:**
+**Example:**
 
 ```json
 {
   "path": "internal/tools/example.go",
-  "ops": [
-    {"start": "6:dae", "text": "\treturn fmt.Sprintf(\"Hello, %s!\", name)"},
-    {"op": "insert_after", "start": "7:f80", "text": "\n// done"}
+  "edits": [
+    {"old_text": "\treturn name", "new_text": "\treturn fmt.Sprintf(\"Hello, %s!\", name)"},
+    {"old_text": "// TODO: remove\n", "new_text": ""}
   ]
 }
 ```
 
-**Example — range replacement with empty text (deletion) and head insertion:**
-
-```json
-{
-  "path": "internal/tools/example.go",
-  "ops": [
-    {"op": "insert_head", "text": "// Package example demonstrates hashline edits.\n"},
-    {"start": "1:69c", "end": "3:9a9", "text": "package main"}
-  ]
-}
-```
-
-**Limits**
-
-- **No file hash** — a change far from an anchored line does not reject the edit.
-- **No anchor relocation** — a line/hash mismatch fails loudly; the tool never searches for a "close enough" line.
-- **One snapshot per call** — every op validates against the same pre-edit file state, so a failed op rejects the whole call and writes nothing.
-- **Re-read before a later same-file edit** — anchors come only from `read_file`/`grep`; put all known same-file edits in one `ops` array, and call `read_file` again before a later edit to the same file.
-
-**Errors** identify the failing op when an anchor is not present in the current snapshot:
+**Errors** name the failing edit:
 
 ```
-Error: op 2: anchor "42:7f0" not found in file snapshot; re-read the file to obtain current anchors
+Error: edits[1]: old_text matches 2 places; add surrounding lines to make it unique
 ```
 
 **Returns:**
@@ -186,8 +155,6 @@ Error: op 2: anchor "42:7f0" not found in file snapshot; re-read the file to obt
   "edited": true
 }
 ```
-
-No fresh anchors are returned — call `read_file` again before another same-file edit.
 
 ## glob
 
@@ -239,21 +206,19 @@ type GrepTool struct {
 ```json
 {
   "matches": [
-    {"file": "/project/main.go", "line_number": 10, "line": "func foo() {", "line_hash": "719"},
-    {"file": "/project/main.go", "line_number": 25, "line": "func foo() error {", "line_hash": "452"}
+    {"file": "/project/main.go", "line_number": 10, "line": "func foo() {"},
+    {"file": "/project/main.go", "line_number": 25, "line": "func foo() error {"}
   ]
 }
 ```
 
-The `line_number` and `line_hash` pair forms a `LINE:HASH` edit anchor usable directly in `edit_file` — a grep result needs no intermediate `read_file` purely to obtain global state. Read nearby context when you need it. Repeated lines share a hash but keep distinct line numbers.
-
-This map drives the UI. The model receives plain text instead: matches grouped under each file as `N:HASH|line`, with paths relative to a leading `Paths under <dir>` line when the paths share a directory, and match lines over 500 characters shortened (the hash still covers the full line):
+This map drives the UI. The model receives plain text instead: matches grouped under each file as `N|line`, with paths relative to a leading `Paths under <dir>` line when the paths share a directory, and match lines over 500 characters shortened:
 
 ```
 Paths under /project/
 main.go
-10:719|func foo() {
-25:452|func foo() error {
+10|func foo() {
+25|func foo() error {
 ```
 
 `glob` results and grep's `file` mode use the same header with one path per line, and `bash` results reach the model as `exit_code: N` followed by the raw stdout and, when present, `stderr:` and its output.

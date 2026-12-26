@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -132,7 +133,7 @@ func TestReadFileTool_Execute_GrantedRead(t *testing.T) {
 		t.Fatal("result should be a map")
 	}
 
-	expectedContent := "1:5ae|Hello, World!"
+	expectedContent := "1|Hello, World!"
 	if resultMap["content"] != expectedContent {
 		t.Errorf("expected content %q, got %q", expectedContent, resultMap["content"])
 	}
@@ -184,7 +185,7 @@ func TestReadFileTool_Execute_KeenBashOutputReadDoesNotRequestPermission(t *test
 	if !ok {
 		t.Fatal("result should be a map")
 	}
-	if resultMap["content"] != "1:8e1|captured output" {
+	if resultMap["content"] != "1|captured output" {
 		t.Fatalf("unexpected content: %v", resultMap["content"])
 	}
 }
@@ -218,7 +219,7 @@ func TestReadFileTool_Execute_PendingRead_Allow(t *testing.T) {
 		t.Fatal("result should be a map")
 	}
 
-	expectedContent := "1:eca|Hello from other dir!"
+	expectedContent := "1|Hello from other dir!"
 	if resultMap["content"] != expectedContent {
 		t.Errorf("expected content %q, got %q", expectedContent, resultMap["content"])
 	}
@@ -404,7 +405,7 @@ func TestReadFileTool_Execute_JSONFile(t *testing.T) {
 		t.Fatal("result should be a map")
 	}
 
-	expectedContent := `1:1f2|{"key": "value"}`
+	expectedContent := `1|{"key": "value"}`
 	if resultMap["content"] != expectedContent {
 		t.Errorf("expected content %q, got %q", expectedContent, resultMap["content"])
 	}
@@ -433,7 +434,7 @@ func TestReadFileTool_Execute_RelativePath(t *testing.T) {
 		t.Fatal("result should be a map")
 	}
 
-	expectedContent := "1:e21|Hello, relative path!"
+	expectedContent := "1|Hello, relative path!"
 	if resultMap["content"] != expectedContent {
 		t.Errorf("expected content %q, got %q", expectedContent, resultMap["content"])
 	}
@@ -462,7 +463,7 @@ func TestReadFileTool_Execute_OffsetAndLimit(t *testing.T) {
 		t.Fatal("result should be a map")
 	}
 
-	expectedContent := "2:deb|line two\n3:8c8|line three"
+	expectedContent := "2|line two\n3|line three"
 	if resultMap["content"] != expectedContent {
 		t.Errorf("expected content %q, got %q", expectedContent, resultMap["content"])
 	}
@@ -498,31 +499,6 @@ func TestReadFileTool_Execute_OffsetOutOfRange(t *testing.T) {
 	}
 }
 
-func TestReadFileTool_Execute_DuplicateLinesStayDistinct(t *testing.T) {
-	tmpDir := t.TempDir()
-	testFile := filepath.Join(tmpDir, "test.txt")
-	content := "return nil\nreturn nil\n"
-	if err := os.WriteFile(testFile, []byte(content), 0644); err != nil {
-		t.Fatalf("failed to create test file: %v", err)
-	}
-
-	guard := filesystem.NewGuard(tmpDir, nil)
-	tool := NewReadFileTool(guard, nil)
-
-	result, err := tool.Execute(context.Background(), map[string]any{"path": testFile})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	resultMap := result.(map[string]any)
-
-	// Identical content yields the same hash on both lines; the line number
-	// is what makes each anchor distinct.
-	expectedContent := "1:48d|return nil\n2:48d|return nil"
-	if resultMap["content"] != expectedContent {
-		t.Errorf("expected content %q, got %q", expectedContent, resultMap["content"])
-	}
-}
-
 func TestReadFileTool_Execute_BlankLines(t *testing.T) {
 	tmpDir := t.TempDir()
 	testFile := filepath.Join(tmpDir, "test.txt")
@@ -540,13 +516,13 @@ func TestReadFileTool_Execute_BlankLines(t *testing.T) {
 	}
 	resultMap := result.(map[string]any)
 
-	expectedContent := "1:e40|a\n2:811|\n3:e70|b"
+	expectedContent := "1|a\n2|\n3|b"
 	if resultMap["content"] != expectedContent {
 		t.Errorf("expected content %q, got %q", expectedContent, resultMap["content"])
 	}
 }
 
-func TestReadFileTool_Execute_LongLineHashCoversFullContent(t *testing.T) {
+func TestReadFileTool_Execute_TruncatesLongLines(t *testing.T) {
 	tmpDir := t.TempDir()
 	testFile := filepath.Join(tmpDir, "test.txt")
 	longLine := strings.Repeat("x", maxLineLength+100)
@@ -563,13 +539,7 @@ func TestReadFileTool_Execute_LongLineHashCoversFullContent(t *testing.T) {
 	}
 	resultMap := result.(map[string]any)
 
-	fullHash := computeLineHash([]byte(longLine))
-	truncatedDisplay := strings.Repeat("x", maxLineLength) + "... (line truncated)"
-	if fullHash == computeLineHash([]byte(truncatedDisplay)) {
-		t.Fatal("test fixture is invalid: truncated display must hash differently from the full line")
-	}
-
-	expectedContent := "1:" + fullHash + "|" + truncatedDisplay
+	expectedContent := "1|" + strings.Repeat("x", maxLineLength) + "... (line truncated)"
 	if resultMap["content"] != expectedContent {
 		t.Errorf("expected content %q, got %q", expectedContent, resultMap["content"])
 	}
@@ -592,9 +562,8 @@ func TestReadFileTool_Execute_CRLF(t *testing.T) {
 	}
 	resultMap := result.(map[string]any)
 
-	// CRLF's \r is part of the delimiter: it is excluded from both the
-	// displayed line and its hash, matching splitRawLines.
-	expectedContent := "1:dab|line one\n2:deb|line two"
+	// CRLF's \r is part of the delimiter and is not displayed.
+	expectedContent := "1|line one\n2|line two"
 	if resultMap["content"] != expectedContent {
 		t.Errorf("expected content %q, got %q", expectedContent, resultMap["content"])
 	}
@@ -677,7 +646,50 @@ func TestReadFileTool_Execute_CapsOutputBytes(t *testing.T) {
 	if linesRead == 0 || linesRead >= 890 || strings.Count(content, "\n")+1 != linesRead {
 		t.Fatalf("lines_read = %d for %d-byte content", linesRead, len(content))
 	}
-	if !strings.HasPrefix(content, "11:") || resultMap["truncated"] != true || resultMap["next_offset"] != 11+linesRead {
+	if !strings.HasPrefix(content, "11|") || resultMap["truncated"] != true || resultMap["next_offset"] != 11+linesRead {
 		t.Fatalf("unexpected pagination: offset prefix %q, truncated %v, next_offset %v", content[:4], resultMap["truncated"], resultMap["next_offset"])
+	}
+}
+
+func TestSplitRawLines(t *testing.T) {
+	tests := []struct {
+		name     string
+		content  string
+		expected []string
+	}{
+		{"empty file", "", nil},
+		{"single line no newline", "a", []string{"a"}},
+		{"single line trailing newline", "a\n", []string{"a"}},
+		{"two lines trailing newline", "a\nb\n", []string{"a", "b"}},
+		{"two lines no trailing newline", "a\nb", []string{"a", "b"}},
+		{"single newline", "\n", []string{""}},
+		{"two newlines", "\n\n", []string{"", ""}},
+		{"blank line between", "a\n\nb\n", []string{"a", "", "b"}},
+		{"consecutive trailing blank lines", "a\n\n\n", []string{"a", "", ""}},
+		{"crlf trailing newline", "a\r\nb\r\n", []string{"a", "b"}},
+		{"crlf no trailing newline", "a\r\nb", []string{"a", "b"}},
+		{"crlf blank line", "a\r\n\r\n", []string{"a", ""}},
+		{"only crlf", "\r\n", []string{""}},
+		{"lone carriage return is content", "a\r", []string{"a\r"}},
+		{"unicode content", "こんにちは\n世界\n", []string{"こんにちは", "世界"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			lines := splitRawLines([]byte(tt.content))
+			got := make([]string, len(lines))
+			for i, l := range lines {
+				got[i] = string(l)
+			}
+			if len(got) == 0 && len(tt.expected) == 0 {
+				if got != nil && tt.expected != nil {
+					t.Errorf("splitRawLines(%q) = %q, expected %q", tt.content, got, tt.expected)
+				}
+				return
+			}
+			if !reflect.DeepEqual(got, tt.expected) {
+				t.Errorf("splitRawLines(%q) = %q, expected %q", tt.content, got, tt.expected)
+			}
+		})
 	}
 }
