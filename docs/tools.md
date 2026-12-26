@@ -266,8 +266,8 @@ type BashTool struct {
 
 **Limits:**
 - Timeout: 300 seconds
-- Inline output: 64KB max per stream before truncation
-- Truncated output preview: head/tail excerpt with omitted-byte count
+- Inline output: 32KB max per stream before truncation
+- Truncated output preview: the first 4KB and last 24KB, cut on line boundaries, with omitted line and byte counts. The tail gets most of the budget because failures and summaries usually appear at the end
 - Full truncated stdout is written to randomly named files under `~/.keen/bash/`, such as `keen-bash-*.stdout`
 - Stderr is returned only when the command exits non-zero; large captured stderr may be saved to `stderr_file`
 
@@ -292,7 +292,7 @@ When `truncated` is true, the agent should not rerun the same broad command just
 ```json
 {
   "exit_code": 0,
-  "stdout": "first preview...\n\n... (1048576 bytes omitted; full stdout saved to /Users/alice/.keen/bash/keen-bash-abc123.stdout) ...\n\nlast preview...",
+  "stdout": "first preview...\n\n... (20480 lines, 1048576 bytes omitted; full stdout saved to /Users/alice/.keen/bash/keen-bash-abc123.stdout) ...\n\nlast preview...",
   "truncated": true,
   "stdout_file": "/Users/alice/.keen/bash/keen-bash-abc123.stdout"
 ```
