@@ -654,3 +654,51 @@ func TestContainsNullByte(t *testing.T) {
 		})
 	}
 }
+
+func TestReadFileTool_Execute_CapsOutputBytes(t *testing.T) {
+	tmpDir := t.TempDir()
+	testFile := filepath.Join(tmpDir, "big.log")
+	line := strings.Repeat("x", 99)
+	if err := os.WriteFile(testFile, []byte(strings.Repeat(line+"\n", 900)), 0644); err != nil {
+		t.Fatalf("failed to create test file: %v", err)
+	}
+
+	tool := NewReadFileTool(filesystem.NewGuard(tmpDir, nil), nil)
+	result, err := tool.Execute(context.Background(), map[string]any{"path": testFile, "offset": 11})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	resultMap := result.(map[string]any)
+	content := resultMap["content"].(string)
+	if len(content) > maxReadBytes {
+		t.Fatalf("content is %d bytes, want at most %d", len(content), maxReadBytes)
+	}
+	linesRead := resultMap["lines_read"].(int)
+	if linesRead == 0 || linesRead >= 890 || strings.Count(content, "\n")+1 != linesRead {
+		t.Fatalf("lines_read = %d for %d-byte content", linesRead, len(content))
+	}
+	if !strings.HasPrefix(content, "11:") || resultMap["truncated"] != true || resultMap["next_offset"] != 11+linesRead {
+		t.Fatalf("unexpected pagination: offset prefix %q, truncated %v, next_offset %v", content[:4], resultMap["truncated"], resultMap["next_offset"])
+	}
+}
+
+func TestReadFileTool_Execute_ReturnsOneLongLineUnderByteCap(t *testing.T) {
+	tmpDir := t.TempDir()
+	testFile := filepath.Join(tmpDir, "wide.txt")
+	if err := os.WriteFile(testFile, []byte(strings.Repeat("é", maxLineLength*20)), 0644); err != nil {
+		t.Fatalf("failed to create test file: %v", err)
+	}
+
+	tool := NewReadFileTool(filesystem.NewGuard(tmpDir, nil), nil)
+	result, err := tool.Execute(context.Background(), map[string]any{"path": testFile})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	resultMap := result.(map[string]any)
+	if resultMap["lines_read"] != 1 || resultMap["truncated"] != false {
+		t.Fatalf("unexpected result: %#v", resultMap)
+	}
+	if _, ok := resultMap["next_offset"]; ok {
+		t.Fatal("next_offset must be absent when the file was fully read")
+	}
+}

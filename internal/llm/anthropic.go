@@ -881,7 +881,7 @@ func (c *AnthropicClient) executeTools(
 	for _, tu := range toolUses {
 		slog.Debug("Tool request", "tool", tu.name, "input", tu.input)
 		execution := executeTool(ctx, registry, tu.name, tu.input, eventCh)
-		resultContent := history.SerializeJSON(execution.LLMOutput)
+		resultContent := history.ToolOutputText(execution.LLMOutput)
 		if execution.Err != nil {
 			resultContent = history.SerializeJSON(map[string]any{"error": execution.Err.Error()})
 		}

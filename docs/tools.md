@@ -51,6 +51,8 @@ type ReadFileTool struct {
 - `offset` (integer, optional): 1-based line number to start reading from (defaults to 1)
 - `limit` (integer, optional): Maximum number of lines to return (defaults to 1000)
 
+Each call returns at most `limit` lines and at most 32 KB of formatted output, always at least one line. The description steers the model toward surgical retrieval: `grep` (which also accepts a single file as `path`) to locate content, then a narrow `offset`/`limit` read, rather than reading a whole large file, log, or data file.
+
 **Validation:**
 - File must be valid UTF-8 text
 - File must be under 25MB; `offset` and `limit` bound returned lines, not the initial file-size check
@@ -65,12 +67,16 @@ Every displayed line is prefixed with an `N:HASH|` anchor: the 1-based line numb
 ```json
 {
   "content": "1:69c|package main\n2:811|\n3:9a9|import \"fmt\"",
+  "offset": 1,
   "bytes_read": 34,
   "lines_read": 3,
   "total_lines": 10,
-  "truncated": false
+  "truncated": true,
+  "next_offset": 4
 }
 ```
+
+`next_offset` is present only when `truncated` is true. This map drives the UI. The model instead receives plain text, the `content` lines without JSON escaping, plus a footer when the read was partial, for example `[Showing lines 1-3 of 10. Use offset=4 to continue, or grep for the specific content you need.]`.
 
 Files under `~/.keen/bash/` can be read without an extra permission prompt. Use the returned `stdout_file` and `stderr_file` paths from `bash` rather than guessing artifact names.
 

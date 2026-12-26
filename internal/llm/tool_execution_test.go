@@ -83,7 +83,7 @@ func TestExecuteValidatedTool_EmitsStartAfterValidation(t *testing.T) {
 	}
 }
 
-func TestExecuteValidatedTool_StripsReadFileMetadataForLLM(t *testing.T) {
+func TestExecuteValidatedTool_SendsReadFileAsPlainText(t *testing.T) {
 	tool := &readFileMetadataTool{}
 	registry := tools.NewRegistry()
 	if err := registry.Register(tool); err != nil {
@@ -94,21 +94,14 @@ func TestExecuteValidatedTool_StripsReadFileMetadataForLLM(t *testing.T) {
 	if err != nil || !started {
 		t.Fatalf("execute tool: err = %v, started = %v", err, started)
 	}
-	result := output.(map[string]any)
-	if _, exists := result["bytes_read"]; exists {
-		t.Fatal("LLM result must not include bytes_read")
-	}
-	if _, exists := result["lines_read"]; exists {
-		t.Fatal("LLM result must not include lines_read")
-	}
-	if result["total_lines"] != 1 || result["truncated"] != false {
-		t.Fatalf("LLM result lost pagination metadata: %#v", result)
+	if output != "1:abc|content" {
+		t.Fatalf("LLM result = %#v, want plain file text", output)
 	}
 	if tool.output["bytes_read"] != 12 || tool.output["lines_read"] != 1 {
 		t.Fatalf("tool output was modified: %#v", tool.output)
 	}
 	activity := historicalToolActivity(tool.Name(), nil, tool.output, output, nil)
-	if got := history.ToolResult(activity); got == "" || got == history.SerializeJSON(tool.output) {
+	if got := history.ToolResult(activity); got != "1:abc|content" {
 		t.Fatalf("history must retain the LLM-only output: %s", got)
 	}
 }
@@ -126,6 +119,7 @@ func (t *readFileMetadataTool) InputSchema() map[string]any { return map[string]
 func (t *readFileMetadataTool) Execute(_ context.Context, _ any) (any, error) {
 	t.output = map[string]any{
 		"content":     "1:abc|content",
+		"offset":      1,
 		"bytes_read":  12,
 		"lines_read":  1,
 		"total_lines": 1,

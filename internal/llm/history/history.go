@@ -81,7 +81,7 @@ func ToolArguments(activity core.HistoricalToolActivity) string {
 
 func ToolResult(activity core.HistoricalToolActivity) string {
 	if activity.RetainedOutput != nil {
-		return SerializeJSON(activity.RetainedOutput)
+		return ToolOutputText(activity.RetainedOutput)
 	}
 	if activity.HasRawOutput {
 		return SerializeJSON(activity.RawOutput)
@@ -99,6 +99,13 @@ func ToolResult(activity core.HistoricalToolActivity) string {
 		ExitCode: activity.ExitCode,
 	}
 	return SerializeJSON(result)
+}
+
+func ToolOutputText(v any) string {
+	if text, ok := v.(string); ok {
+		return text
+	}
+	return SerializeJSON(v)
 }
 
 func SerializeJSON(v any) string {
