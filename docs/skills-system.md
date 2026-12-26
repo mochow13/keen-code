@@ -114,19 +114,15 @@ The `Catalog()` function generates a markdown catalog for the system prompt:
 func Catalog(all []Skill, cfg Config) string
 ```
 
+Paths under the home directory are shown with `~/`, which `read_file` expands.
+
 Output format:
 ```markdown
 ## Available Skills
 
-You have access to specialized skills. To activate a skill, use the read_file tool
-to read the skill's SKILL.md file at one of these paths, then follow the instructions
-within...
-
-- skill-name: Description → /path/to/SKILL.md
-
-IMPORTANT: If any user message in this conversation begins with
-`[Activate skill: <name>]`, the SKILL.md body for that skill has already been
-provided inline in that message — do not call read_file on its path.
+To use a skill, read its SKILL.md with read_file and follow it; resolve relative paths in it against that file's directory.
+- skill-name: Description → read ~/.keen/skills/skill-name/SKILL.md
+A user message that begins with `[Activate skill: <name>]` already contains that SKILL.md; do not read it again.
 ```
 
 ## Skill Activation

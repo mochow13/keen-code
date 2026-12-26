@@ -229,7 +229,8 @@ func (t *MemoryTool) Execute(ctx context.Context, input any) (any, error) {
 		}
 	}
 
-	if _, err := writeFileContent(path, newContent); err != nil {
+	created, err := writeFileContent(path, newContent)
+	if err != nil {
 		return nil, err
 	}
 
@@ -238,6 +239,9 @@ func (t *MemoryTool) Execute(ctx context.Context, input any) (any, error) {
 		message += " It is still over its cap: keep merging, trimming, or removing entries until it fits."
 	} else if float64(len(newContent)) >= memoryNearCapRatio*float64(maxBytes) {
 		message += " It is near its cap: merge related entries and remove outdated or irrelevant ones."
+	}
+	if created && in.scope == memory.ScopeProject {
+		message += " Tell the user they may gitignore .keen/ to keep project memory private; do not edit .gitignore yourself."
 	}
 	return map[string]any{
 		"action":  in.action,

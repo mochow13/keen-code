@@ -93,24 +93,30 @@ func Catalog(all []Skill, cfg Config) string {
 
 	var sb strings.Builder
 	sb.WriteString("## Available Skills\n\n")
-	sb.WriteString(`You have access to specialized skills. To activate a skill, use the read_file tool
-to read the skill's SKILL.md file at one of these paths, then follow the instructions
-within. Resolve relative paths in skill instructions against the skill directory
-containing SKILL.md:
-`)
+	sb.WriteString("To use a skill, read its SKILL.md with read_file and follow it; resolve relative paths in it against that file's directory.\n")
 	for _, skill := range enabled {
 		sb.WriteString("- ")
 		sb.WriteString(skill.Name)
 		sb.WriteString(": ")
 		sb.WriteString(skill.Description)
 		sb.WriteString(" → read ")
-		sb.WriteString(skill.Location)
+		sb.WriteString(homeRelative(skill.Location))
 		sb.WriteString("\n")
 	}
-	sb.WriteString("IMPORTANT: If any user message in this conversation begins with " +
-		"`[Activate skill: <name>]`, the SKILL.md body for that skill has already been " +
-		"provided inline in that message — do not call read_file on its path.")
+	sb.WriteString("A user message that begins with `[Activate skill: <name>]` already contains that SKILL.md; do not read it again.")
 	return strings.TrimRight(sb.String(), "\n")
+}
+
+func homeRelative(path string) string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return path
+	}
+	rel, err := filepath.Rel(home, path)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		return path
+	}
+	return "~/" + filepath.ToSlash(rel)
 }
 
 func discoveryRoots(workingDir, bundledDir string) []string {

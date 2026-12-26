@@ -62,7 +62,7 @@ func TestMemoryTool_AddCreatesProjectMemory(t *testing.T) {
 	if res["scope"] != "project" || len(res) != 3 {
 		t.Fatalf("unexpected result: %#v", res)
 	}
-	if message := res["message"].(string); !strings.Contains(message, memory.FormatSize(len(got))+" of 16 KB") || !strings.Contains(message, "future sessions") {
+	if message := res["message"].(string); !strings.Contains(message, memory.FormatSize(len(got))+" of 16 KB") || !strings.Contains(message, "future sessions") || !strings.Contains(message, "gitignore .keen/") {
 		t.Fatalf("expected size in message, got %q", res["message"])
 	}
 }

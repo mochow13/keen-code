@@ -174,7 +174,7 @@ func TestBuild_IncludesToolFollowThroughInstructions(t *testing.T) {
 		"Treat only explicit fields as evidence",
 		"do not infer or reuse omitted, empty, or partial arguments",
 		"Re-run tools for omitted or mutable state",
-		"Reuse current-turn results unless state changed",
+		"reuse current-turn results unless state changed",
 		"Refuse malicious code; assess suspicious code before working on it",
 		"Manage persistent memory with the memory_write tool on your own judgment",
 	} {

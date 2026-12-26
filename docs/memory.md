@@ -81,7 +81,7 @@ Known secrets, tokens, and credentials are rejected. Memory has an 8 KiB global 
 
 ### First Project Memory Creation
 
-When first creating `.keen/memory/MEMORY.md`, the agent tells the user:
+When a `memory_write` call first creates `.keen/memory/MEMORY.md`, its result tells the agent to let the user know, so the reminder costs nothing on other requests. The agent tells the user:
 
 ```text
 Created .keen/memory/MEMORY.md. Add .keen/ to .gitignore if you want it private.
