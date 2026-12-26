@@ -24,7 +24,6 @@ Keen Code is open source (MIT), written in Go as a single binary, and works with
 - **It forgets tool output on purpose.** Within a turn the model sees full tool results. Across turns, Keen keeps a bounded `TurnMemory` summary — what ran, with what inputs, and whether it succeeded — instead of raw output. Run `/tool-history full` when you want everything retained. See [How Keen Handles Context](#how-keen-handles-context).
 - **MCP servers without the schema bloat.** Each connected MCP server becomes an ordinary skill (`mcp:<server>`); tool tables and JSON schemas load on demand instead of sitting in every prompt. Connect servers, pay for their tools when you use them.
 - **The right model for the turn.** An optional task classifier (Jev) labels each prompt simple, standard or complex, and `/model router` routes it to the model you configured for that tier — flagship tokens for hard problems, cheap models for trivial ones.
-- **Edits without re-reads.** `edit_file` applies exact `old_text`/`new_text` replacements, all matched against the original file and written atomically, so a later edit needs no fresh read.
 - **A second model watching the first.** `/adversary` runs a separately configured model as an adversarial critic of the main agent's work.
 - **Built by agents, in the open.** Keen was engineered by coding agents under human direction, and the prompts, specs and plans are saved in [`.ai-interactions`](.ai-interactions/) — you can read exactly how it was made.
 
@@ -228,7 +227,7 @@ Keen Code aims to support minimal set of useful tools for coding. Currently, the
 - `glob` — find files by glob patterns
 - `grep` — search for text patterns in files
 - `write_file` — create or overwrite files
-- `edit_file` — exact `old_text`/`new_text` replacements in one `edits` array, applied atomically
+- `edit_file` — edit a file by text replacement
 - `memory_write` — add, update, or remove entries in persistent global or project memory
 - `bash` — run shell commands
 - `web_fetch` — fetch a URL and return the content as text (HTML converted to Markdown)

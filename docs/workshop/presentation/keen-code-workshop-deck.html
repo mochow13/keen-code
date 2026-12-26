@@ -308,7 +308,7 @@ code { background: var(--code-bg); padding: 2px 8px; border-radius: 5px; font-si
     <h2>Six choices that shape how it behaves</h2>
     <ul style="max-width:62ch">
         <li><b><a href="https://mochow13.github.io/keen-code/docs/tools.html#available-tools" target="_blank" rel="noopener">11 built-in tools</a></b>: <code>read_file</code>, <code>write_file</code>, <code>edit_file</code>, <code>glob</code>, <code>grep</code>, <code>bash</code>, <code>web_fetch</code>, <code>ask_user</code>, <code>todo_write</code>, <code>delegate_task</code>, <code>call_mcp_tool</code>.</li>
-        <li><b><a href="https://mochow13.github.io/keen-code/docs/tools.html#edit_file" target="_blank" rel="noopener">Exact-text edits</a></b>: each <code>old_text</code> must match one place in the file; all edits apply atomically.</li>
+        <li><b><a href="https://mochow13.github.io/keen-code/docs/tools.html#edit_file" target="_blank" rel="noopener">Hashline edits</a></b>: each line carries <code>N:HASH|</code>; stale anchors are rejected, not applied.</li>
         <li><b><a href="https://mochow13.github.io/keen-code/docs/turn-memory.html" target="_blank" rel="noopener">Turn memory</a></b>: later turns see a bounded summary of tool calls, not raw outputs. User-controllable via <code>/tool-history full|none</code>.</li>
         <li><b><a href="https://mochow13.github.io/keen-code/blog/skill-driven-mcp.html" target="_blank" rel="noopener">Skills and MCPs</a></b>: MCPs interfaced using generated skills.</li>
         <li><b><a href="https://mochow13.github.io/keen-code/docs/task-classification-using-decision-models.html" target="_blank" rel="noopener">Auto-router</a></b>: Jev-like System One model integration - more use-cases in the roadmap.</li>
