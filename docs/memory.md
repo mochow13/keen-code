@@ -13,6 +13,8 @@ Persistent memory lets Keen retain useful context across sessions beyond static 
 
 Missing or empty files are skipped silently during prompt assembly.
 
+Memory is read once per conversation and then held fixed. A `memory_write` during a session updates the file on disk but does not change the current system prompt: changing it would invalidate the provider's prompt cache for the whole conversation history on the next request. The model still sees its own write in the conversation's tool history. The change shows up in the prompt after `/clear`, compaction, loading a session, or in a new session. Each headless `keen run` starts a new process and so reads memory fresh.
+
 ## How Memory Differs From AGENTS.md
 
 - **AGENTS.md** is static, hand-written by the user, and acts as developer/system instructions (high authority).
@@ -97,7 +99,8 @@ The agent does not modify `.gitignore` itself.
 ## Implementation
 
 - `internal/memory` — path resolution, loading with size caps, secret-pattern detection.
-- `internal/llm/systemprompt.go` — memory loaded into the system prompt during `Build`.
+- `internal/llm/systemprompt.go` — memory placed in the system prompt by `BuildWithMemory`.
+- `internal/appstate/state.go` — the per-conversation memory snapshot, reset on clear, compaction, and message replacement.
 - `internal/filesystem/guard.go` — `~/.keen/memory/` and `<repo>/.keen/memory/` are allowed for reads (granted) and writes (pending user approval), even when `.keen/` is gitignored.
 - `internal/tools/memory_write.go` — add, update, or remove entries with size and secret checks, diff preview, and guarded writes.
 - `internal/cli/repl/commands/commands.go` — `/memory` and `/memory show` command registration.

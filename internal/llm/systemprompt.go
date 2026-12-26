@@ -97,6 +97,12 @@ func StripModeSuffix(content string) string {
 }
 
 func Build(workingDir, skillsCatalog, subagentsCatalog string) string {
+	return BuildWithMemory(workingDir, skillsCatalog, subagentsCatalog, memory.Load(workingDir))
+}
+
+// BuildWithMemory takes memory content from the caller, which can hold it fixed
+// for a session so memory_write does not change the prompt-cache prefix mid-session.
+func BuildWithMemory(workingDir, skillsCatalog, subagentsCatalog, memoryContent string) string {
 	var sb strings.Builder
 	sb.WriteString(sharedPrompt)
 
@@ -116,10 +122,9 @@ func Build(workingDir, skillsCatalog, subagentsCatalog string) string {
 		sb.WriteString(subagentsCatalog)
 	}
 
-	memoryBlock := memorySection(workingDir)
-	if memoryBlock != "" {
-		sb.WriteString("\n\n")
-		sb.WriteString(memoryBlock)
+	if memoryContent != "" {
+		sb.WriteString("\n\n# Memory\n\n")
+		sb.WriteString(memoryContent)
 	}
 
 	// Last, so a per-run path does not break the provider's prompt-cache prefix.
@@ -154,14 +159,6 @@ Inspect files with read tools when needed and cite file:line. Be brief, lead wit
 
 func BuildAdversaryPrompt(workingDir string) string {
 	return adversaryPrompt + fmt.Sprintf("\n\nWorking directory: %s", workingDir)
-}
-
-func memorySection(workingDir string) string {
-	content := memory.Load(workingDir)
-	if content == "" {
-		return ""
-	}
-	return "# Memory\n\n" + content
 }
 
 func ProjectInstructions(workingDir string) string {

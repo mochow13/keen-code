@@ -59,10 +59,10 @@ func TestMemoryTool_AddCreatesProjectMemory(t *testing.T) {
 		t.Fatalf("diff should show the full entry, got %q", added)
 	}
 	res := result.(map[string]any)
-	if res["scope"] != "project" || res["bytes"].(int) != len(got) {
+	if res["scope"] != "project" || len(res) != 3 {
 		t.Fatalf("unexpected result: %#v", res)
 	}
-	if !strings.Contains(res["message"].(string), "of 16 KB") {
+	if message := res["message"].(string); !strings.Contains(message, memory.FormatSize(len(got))+" of 16 KB") || !strings.Contains(message, "future sessions") {
 		t.Fatalf("expected size in message, got %q", res["message"])
 	}
 }

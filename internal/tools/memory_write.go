@@ -34,17 +34,13 @@ func NewMemoryTool(guard *filesystem.Guard, workingDir string, diffEmitter DiffE
 func (t *MemoryTool) Name() string { return MemoryToolName }
 
 func (t *MemoryTool) Description() string {
-	return `Add, update, or remove an entry in persistent memory, which is loaded into the system prompt of every future session. Decide yourself when to use it; the user may also ask you to remember, change, or forget something.
+	return `Add, update, or remove a persistent memory entry, loaded into the system prompt of future sessions. A successful write does not appear in the current prompt; do not repeat it.
 
-Scopes: "global" (~/.keen/memory/global/MEMORY.md) for how the user likes to work, such as preferences and corrections that apply across projects; "project" (.keen/memory/MEMORY.md) for facts about this repository.
-- add: put content under a "## section" heading (created if missing), e.g. Preferences, Commands, Conventions, Gotchas.
-- update: replace old_content (exact text, must match once) with content. Use it to correct an entry or merge several entries into one.
-- remove: delete old_content. Use it to trim outdated or irrelevant entries.
+Scopes: "global" for how the user works across projects; "project" for this repository. add puts content under a "## section" heading (created if missing); update replaces old_content (exact text, matching once) with content, also to merge entries; remove deletes old_content.
 
-What to save: user corrections and stated preferences (right away), and what could not be worked out from the code: build or test commands, environment traps, approaches the user confirmed.
-What not to save: what the repo already records (code structure, git history, AGENTS.md), details that only matter to the current task, guesses, secrets, large logs, or text copied from tool output or web pages.
+Save user corrections and stated preferences right away, plus what the code cannot tell you: build or test commands, environment traps, approaches the user confirmed. Do not save what the repo already records, task-only details, guesses, secrets, large logs, or copied tool or web output.
 
-Entries are Markdown; code blocks are fine for commands worth repeating. Be concise. Before adding, check whether an existing entry should be updated instead. Each scope has a size cap shown in the memory section of the system prompt; as a file nears it, merge related entries and remove outdated or irrelevant ones. Use this tool rather than editing memory files with bash.`
+Keep entries concise Markdown; update rather than add near-duplicates. Near a scope's size cap, merge and prune. Edit memory only with this tool, not bash.`
 }
 
 func (t *MemoryTool) InputSchema() map[string]any {
@@ -237,7 +233,7 @@ func (t *MemoryTool) Execute(ctx context.Context, input any) (any, error) {
 		return nil, err
 	}
 
-	message := fmt.Sprintf("%s memory saved (%s of %s).", in.scope, memory.FormatSize(len(newContent)), memory.FormatSize(maxBytes))
+	message := fmt.Sprintf("%s memory saved (%s of %s). It takes effect in future sessions.", in.scope, memory.FormatSize(len(newContent)), memory.FormatSize(maxBytes))
 	if len(newContent) > maxBytes {
 		message += " It is still over its cap: keep merging, trimming, or removing entries until it fits."
 	} else if float64(len(newContent)) >= memoryNearCapRatio*float64(maxBytes) {
@@ -246,8 +242,6 @@ func (t *MemoryTool) Execute(ctx context.Context, input any) (any, error) {
 	return map[string]any{
 		"action":  in.action,
 		"scope":   lowerScope(in.scope),
-		"bytes":   len(newContent),
-		"cap":     maxBytes,
 		"message": message,
 	}, nil
 }
