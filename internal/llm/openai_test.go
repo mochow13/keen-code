@@ -757,7 +757,7 @@ func TestOpenAICompatibleClient_OpenCodeGoLongCatThinkingDisabled(t *testing.T) 
 }
 
 func TestOpenAICompatibleClient_OpenCodeGoReasoningEffortModels(t *testing.T) {
-	for _, model := range []string{"grok-4.5", "glm-5.2", "glm-5.3", "glm-5.3-flash", "kimi-k3", "kimi-k3.1-pro", "hy3", "hy4-preview"} {
+	for _, model := range []string{"grok-4.5", "glm-5.2", "glm-5.3", "glm-5.3-flash", "glm-5.3-fast", "kimi-k3", "kimi-k3.1-pro", "kimi-k3.1-pro-fast", "kimi-k3.2-flash", "hy3", "hy4-preview", "subq-savant-1.4", "subq-savant-1.5"} {
 		t.Run(model, func(t *testing.T) {
 			params := (&OpenAICompatibleClient{
 				provider:       providerconfig.Provider(config.ProviderOpenCodeGo),
@@ -793,6 +793,24 @@ func TestOpenAICompatibleClient_MoonshotThinkingParameters(t *testing.T) {
 	thinking := k26.ExtraFields()["thinking"].(map[string]any)
 	if thinking["type"] != "disabled" {
 		t.Fatalf("expected Kimi K2.6 disabled thinking, got %#v", thinking)
+	}
+}
+
+func TestOpenAICompatibleClient_MoonshotK32FlashAndK31ProReasoningEffort(t *testing.T) {
+	for _, model := range []string{"kimi-k3.1-pro", "kimi-k3.2-flash"} {
+		t.Run(model, func(t *testing.T) {
+			params := (&OpenAICompatibleClient{
+				provider:       providerconfig.Provider(config.ProviderMoonshotAI),
+				model:          model,
+				thinkingEffort: "high",
+			}).buildChatParams(nil, nil)
+			if params.ReasoningEffort != shared.ReasoningEffort("high") {
+				t.Fatalf("expected %s reasoning_effort high, got %q", model, params.ReasoningEffort)
+			}
+			if extra := params.ExtraFields(); extra != nil {
+				t.Fatalf("expected no additional thinking fields, got %#v", extra)
+			}
+		})
 	}
 }
 

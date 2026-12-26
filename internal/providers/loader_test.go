@@ -253,8 +253,8 @@ func TestModel_ThinkingEffortsLoadFromYAML(t *testing.T) {
 	if !ok {
 		t.Fatal("expected to find opencode-go provider")
 	}
-	if len(opencode.Models) != 30 {
-		t.Fatalf("expected 30 opencode-go models, got %d", len(opencode.Models))
+	if len(opencode.Models) != 34 {
+		t.Fatalf("expected 34 opencode-go models, got %d", len(opencode.Models))
 	}
 
 	for _, tt := range []struct {
@@ -265,7 +265,11 @@ func TestModel_ThinkingEffortsLoadFromYAML(t *testing.T) {
 	}{
 		{"deepseek-v4.1-flash-fast", "DeepSeek V4.1 Flash 1214 Fast", 1000000, []string{"low", "high", "max"}},
 		{"muse-ember-1.1", "Muse Ember 1.1", 1048576, []string{"minimal", "low", "medium", "high", "xhigh", "max"}},
-		{"subq-savant-1.4-free", "SubQ Savant 1.4 Free", 4194304, []string{"low", "high", "max"}},
+		{"glm-5.3-fast", "GLM-5.3 Fast", 1000000, []string{"low", "high", "max"}},
+		{"kimi-k3.1-pro-fast", "Kimi K3.1 Pro Fast", 1048576, []string{"low", "high", "max"}},
+		{"kimi-k3.2-flash", "Kimi K3.2 Flash", 1048576, []string{"low", "high", "max"}},
+		{"subq-savant-1.4", "SubQ Savant 1.4", 4194304, []string{"low", "high", "max"}},
+		{"subq-savant-1.5", "SubQ Savant 1.5", 4194304, []string{"low", "high", "max"}},
 	} {
 		t.Run(tt.id, func(t *testing.T) {
 			model, ok := reg.GetModel("opencode-go", tt.id)
@@ -278,7 +282,7 @@ func TestModel_ThinkingEffortsLoadFromYAML(t *testing.T) {
 		})
 	}
 
-	for _, id := range []string{"hy3", "hy4-preview", "muse-spark-1.2-contributor", "muse-spark-1.3-contributor"} {
+	for _, id := range []string{"hy3", "hy4-preview", "muse-spark-1.2-contributor", "muse-spark-1.3-contributor", "subq-savant-1.4-free"} {
 		if _, ok := reg.GetModel("opencode-go", id); ok {
 			t.Errorf("expected retired model opencode-go/%s to be absent", id)
 		}
@@ -463,6 +467,8 @@ func TestGeminiAndKimiK31ProModels(t *testing.T) {
 		{"opencode-go", "gemini-4-argon", 1048576, []string{"low", "medium", "high"}},
 		{"moonshotai", "kimi-k3.1-pro", 1048576, []string{"low", "high", "max"}},
 		{"opencode-go", "kimi-k3.1-pro", 1048576, []string{"low", "high", "max"}},
+		{"moonshotai", "kimi-k3.2-flash", 1048576, []string{"low", "medium", "high", "xhigh", "max"}},
+		{"opencode-go", "kimi-k3.2-flash", 1048576, []string{"low", "high", "max"}},
 	} {
 		t.Run(tt.provider+"/"+tt.model, func(t *testing.T) {
 			model, ok := reg.GetModel(tt.provider, tt.model)

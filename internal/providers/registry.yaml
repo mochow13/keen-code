@@ -256,6 +256,10 @@ providers:
   - id: moonshotai
     name: Moonshot AI
     models:
+      - id: kimi-k3.2-flash
+        name: Kimi K3.2 Flash
+        context_window: 1048576
+        thinking_efforts: ["low", "medium", "high", "xhigh", "max"]
       - id: kimi-k3.1-pro
         name: Kimi K3.1 Pro
         context_window: 1048576
@@ -328,6 +332,26 @@ providers:
   - id: opencode-go
     name: OpenCode Go
     models:
+      - id: kimi-k3.2-flash
+        name: Kimi K3.2 Flash
+        context_window: 1048576
+        thinking_efforts: ["low", "high", "max"]
+      - id: subq-savant-1.4
+        name: SubQ Savant 1.4
+        context_window: 4194304
+        thinking_efforts: ["low", "high", "max"]
+      - id: subq-savant-1.5
+        name: SubQ Savant 1.5
+        context_window: 4194304
+        thinking_efforts: ["low", "high", "max"]
+      - id: glm-5.3-fast
+        name: GLM-5.3 Fast
+        context_window: 1000000
+        thinking_efforts: ["low", "high", "max"]
+      - id: kimi-k3.1-pro-fast
+        name: Kimi K3.1 Pro Fast
+        context_window: 1048576
+        thinking_efforts: ["low", "high", "max"]
       - id: kimi-k3.1-pro
         name: Kimi K3.1 Pro
         context_window: 1048576
@@ -402,10 +426,6 @@ providers:
         name: Muse Ember 1.1
         context_window: 1048576
         thinking_efforts: ["minimal", "low", "medium", "high", "xhigh", "max"]
-      - id: subq-savant-1.4-free
-        name: SubQ Savant 1.4 Free
-        context_window: 4194304
-        thinking_efforts: ["low", "high", "max"]
       - id: deepseek-v4-pro
         name: DeepSeek V4 Pro
         context_window: 1000000

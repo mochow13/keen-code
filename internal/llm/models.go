@@ -215,10 +215,10 @@ func isOpenCodeGoQwenModel(model string) bool {
 
 func isOpenCodeGoReasoningEffortModel(model string) bool {
 	return model == "grok-4.5" ||
-		model == "glm-5.2" || model == "glm-5.3" || model == "glm-5.3-flash" ||
-		model == "kimi-k3" || model == "kimi-k3.1-pro" ||
+		model == "glm-5.2" || model == "glm-5.3" || model == "glm-5.3-flash" || model == "glm-5.3-fast" ||
+		model == "kimi-k3" || model == "kimi-k3.1-pro" || model == "kimi-k3.1-pro-fast" || model == "kimi-k3.2-flash" ||
 		model == "hy3" || model == "hy4-preview" ||
-		model == "minimax-m3.1-flash"
+		model == "minimax-m3.1-flash" || model == "subq-savant-1.4" || model == "subq-savant-1.5"
 }
 
 func isOpenCodeGoResponsesModel(model string) bool {
