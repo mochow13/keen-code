@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Persist `/tool-history` as `tool_history` in the config file, and add `keen run --tool-history full|none` to override it per headless run.
+
 ### Changed
 - Replace hash-anchored edits with exact text replacement: `edit_file` takes `edits: [{old_text, new_text}]`, and `read_file`/`grep` show plain `N|` line numbers without hashes.
 

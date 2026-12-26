@@ -132,6 +132,7 @@ func newRunCommand() *cobra.Command {
 	var providerID string
 	var modelID string
 	var completionSignal string
+	var toolHistory string
 
 	runCmd := &cobra.Command{
 		Use:   "run [flags] <message...>",
@@ -200,6 +201,7 @@ func newRunCommand() *cobra.Command {
 				Prompt:           prompt,
 				Format:           format,
 				CompletionSignal: completionSignal,
+				ToolHistory:      toolHistory,
 				Out:              cmd.OutOrStdout(),
 				Progress:         cmd.ErrOrStderr(),
 			})
@@ -214,6 +216,7 @@ func newRunCommand() *cobra.Command {
 	runCmd.Flags().StringVar(&providerID, "provider", "", "provider to use for this run")
 	runCmd.Flags().StringVar(&modelID, "model", "", "model to use for this run")
 	runCmd.Flags().StringVar(&completionSignal, "completion-signal", "", "if set, exit 2 unless the response contains this string")
+	runCmd.Flags().StringVar(&toolHistory, "tool-history", "", "tool output retention between turns: full or none (default: configured value, else none)")
 	return runCmd
 }
 

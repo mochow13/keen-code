@@ -1443,6 +1443,29 @@ func TestHandleShowThinkingCommand_PersistsToGlobalConfig(t *testing.T) {
 	}
 }
 
+func TestHandleToolHistoryCommand_PersistsOnlyToolHistory(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	loader := config.NewLoader()
+	onDisk := &config.GlobalConfig{ActiveProvider: "anthropic", ActiveModel: "claude-opus-5-6", Theme: "dark"}
+	if err := loader.Save(onDisk); err != nil {
+		t.Fatal(err)
+	}
+
+	m := newTestModel()
+	m.ctx.globalCfg = &config.GlobalConfig{ActiveProvider: "stale"}
+	m.ctx.loader = loader
+
+	_ = m.handleToolHistoryCommand("/tool-history full")
+
+	saved, err := loader.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.ToolHistory != config.ToolHistoryFull || saved.ActiveProvider != "anthropic" || saved.ActiveModel != "claude-opus-5-6" || saved.Theme != "dark" {
+		t.Fatalf("expected only tool_history to change, got %+v", saved)
+	}
+}
+
 func TestHandleEnterKey_BtwCommandStartsStream(t *testing.T) {
 	m := newTestModel()
 	m.ctx.cfg = &config.ResolvedConfig{APIKey: "key", Model: "model"}

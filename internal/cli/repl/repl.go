@@ -325,6 +325,9 @@ func initialModel(ctx *replContext, lifecycleCtx context.Context, agentCore agen
 	if ctx.globalCfg != nil && ctx.globalCfg.ShowThinking != nil {
 		model.showThinking = *ctx.globalCfg.ShowThinking
 	}
+	if ctx.globalCfg != nil && ctx.globalCfg.ToolHistory == config.ToolHistoryFull {
+		model.toolHistory = toolHistoryFull
+	}
 	if ctx.globalCfg != nil {
 		if theme := strings.TrimSpace(ctx.globalCfg.Theme); theme != "" {
 			repltheme.ApplyTheme(strings.ToLower(theme))

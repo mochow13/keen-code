@@ -83,7 +83,7 @@ Keen is deliberately opinionated: a lean set of 12 built-in tools, skills, subag
 
 Keen takes a deliberately lean approach to cross-turn context. Within a single assistant turn the model has full access to its tool calls and results. By default, later model requests receive a bounded `TurnMemory` summary attached to assistant messages: where retained tools ran, their bounded invocation inputs, status, and non-zero bash exit codes—not their raw outputs.
 
-For ideation or work that benefits from revisiting exact earlier results, run `/tool-history full`. Tool outputs from future turns are then retained in the current session's cross-turn model context. Run `/tool-history none` to return to the compact default, or `/tool-history` to inspect the setting. Full history increases prompt size and token cost; it is not persisted when a session is saved.
+For ideation or work that benefits from revisiting exact earlier results, run `/tool-history full`. Tool outputs from future turns are then retained in the current session's cross-turn model context. Run `/tool-history none` to return to the compact default, or `/tool-history` to inspect the setting. The choice is saved to `~/.keen/configs.json` and applies to later sessions; `keen run --tool-history full|none` overrides it for one run. Full history increases prompt size and token cost; it is not persisted when a session is saved.
 
 Subsequent turns therefore receive:
 
@@ -91,7 +91,7 @@ Subsequent turns therefore receive:
 - provider-native historical tool-call/result blocks reconstructed from assistant prose and `TurnMemory`
 - any pending provider-native state from a turn that failed mid-loop, so the model can resume instead of starting over
 
-The default tradeoff is intentional: smaller context and a better signal-to-noise ratio, at the cost of occasionally re-reading files or re-running searches when older observations are needed again. Read-only facts and external observations are refreshed when needed rather than treated as durable evidence. `/tool-history full` lets you choose continuity over that default for the remainder of the session.
+The default tradeoff is intentional: smaller context and a better signal-to-noise ratio, at the cost of occasionally re-reading files or re-running searches when older observations are needed again. Read-only facts and external observations are refreshed when needed rather than treated as durable evidence. `/tool-history full` lets you choose continuity over that default.
 
 For the full rationale, lifecycle, and comparison with other coding agents, see [`docs/turn-memory.md`](docs/turn-memory.md).
 

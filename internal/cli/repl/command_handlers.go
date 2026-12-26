@@ -510,9 +510,11 @@ func (m *replModel) handleToolHistoryCommand(input string) replModel {
 	switch arg {
 	case "full":
 		m.toolHistory = toolHistoryFull
+		m.saveToolHistory(config.ToolHistoryFull)
 		m.output.AddStyledLine("  ✓ Full tool outputs will be retained for future turns", repltheme.HighlightStyle)
 	case "none":
 		m.toolHistory = toolHistoryNone
+		m.saveToolHistory(config.ToolHistoryNone)
 		m.output.AddStyledLine("  ✓ Tool outputs will be omitted from future turns", repltheme.HighlightStyle)
 	case "":
 		if m.toolHistory == toolHistoryFull {
@@ -1007,6 +1009,20 @@ func (m *replModel) saveShowThinking(val bool) {
 	}
 	m.ctx.globalCfg.ShowThinking = &val
 	_ = m.ctx.loader.Save(m.ctx.globalCfg)
+}
+
+func (m *replModel) saveToolHistory(mode string) {
+	if m.ctx == nil || m.ctx.globalCfg == nil || m.ctx.loader == nil {
+		return
+	}
+	m.ctx.globalCfg.ToolHistory = mode
+	// Save from disk so settings changed elsewhere are not overwritten by this copy.
+	cfg, err := m.ctx.loader.Load()
+	if err != nil {
+		return
+	}
+	cfg.ToolHistory = mode
+	_ = m.ctx.loader.Save(cfg)
 }
 
 func (m *replModel) handleBtwCommand(input string) (replModel, tea.Cmd) {
