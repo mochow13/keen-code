@@ -1000,3 +1000,43 @@ func TestGetMessageTextEmpty(t *testing.T) {
 		t.Fatalf("got %d messages, want 0", len(got))
 	}
 }
+
+func TestAppState_MemoryIsFixedUntilConversationResets(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	work := t.TempDir()
+	memoryPath := filepath.Join(work, ".keen", "memory", "MEMORY.md")
+	writeMemory := func(content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(memoryPath), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(memoryPath, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeMemory("- first fact")
+	state := New(nil, work)
+	first := state.systemPrompt()
+
+	writeMemory("- second fact")
+	if got := state.systemPrompt(); got != first {
+		t.Fatal("memory written mid-conversation must not change the system prompt")
+	}
+
+	resets := map[string]func(){
+		"clear":   state.ClearMessages,
+		"replace": func() { state.ReplaceMessages([]core.Message{{Role: core.RoleUser, Content: "hi"}}) },
+		"compact": func() {
+			if err := state.ApplyCompaction("summary", nil); err != nil {
+				t.Fatal(err)
+			}
+		},
+	}
+	for name, reset := range resets {
+		writeMemory("- fact after " + name)
+		reset()
+		if got := state.systemPrompt(); !strings.Contains(got, "- fact after "+name) {
+			t.Fatalf("%s must reload memory, got %q", name, got)
+		}
+	}
+}

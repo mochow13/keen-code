@@ -51,6 +51,8 @@ type ReadFileTool struct {
 - `offset` (integer, optional): 1-based line number to start reading from (defaults to 1)
 - `limit` (integer, optional): Maximum number of lines to return (defaults to 1000)
 
+Each call returns at most `limit` lines and at most 32 KB of formatted output, always at least one line. The description steers the model toward surgical retrieval: `grep` (which also accepts a single file as `path`) to locate content, then a narrow `offset`/`limit` read, rather than reading a whole large file, log, or data file.
+
 **Validation:**
 - File must be valid UTF-8 text
 - File must be under 25MB; `offset` and `limit` bound returned lines, not the initial file-size check
@@ -65,12 +67,16 @@ Every displayed line is prefixed with an `N:HASH|` anchor: the 1-based line numb
 ```json
 {
   "content": "1:69c|package main\n2:811|\n3:9a9|import \"fmt\"",
+  "offset": 1,
   "bytes_read": 34,
   "lines_read": 3,
   "total_lines": 10,
-  "truncated": false
+  "truncated": true,
+  "next_offset": 4
 }
 ```
+
+`next_offset` is present only when `truncated` is true. This map drives the UI. The model instead receives plain text, the `content` lines without JSON escaping, plus a footer when the read was partial, for example `[Showing lines 1-3 of 10. Use offset=4 to continue, or grep for the specific content you need.]`.
 
 Files under `~/.keen/bash/` can be read without an extra permission prompt. Use the returned `stdout_file` and `stderr_file` paths from `bash` rather than guessing artifact names.
 
@@ -199,7 +205,7 @@ type GlobTool struct {
 - `path` (string, optional): Base directory (defaults to working directory)
 
 **Limits:**
-- Maximum 1000 files returned
+- Stops at 200 files and sets `truncated: true`; the model is told to narrow the pattern or path
 
 **Returns:**
 ```json
@@ -226,7 +232,8 @@ type GrepTool struct {
 - `output_mode` (string, optional): `"file"` or `"content"` (default)
 
 **Limits:**
-- Maximum 1000 matches
+- Stops at 100 matches (or matching files) and sets `truncated: true`
+- The text sent to the model is capped at 32 KB, ending with a note on how to narrow the search
 
 **Returns (content mode):**
 ```json
@@ -239,6 +246,17 @@ type GrepTool struct {
 ```
 
 The `line_number` and `line_hash` pair forms a `LINE:HASH` edit anchor usable directly in `edit_file` — a grep result needs no intermediate `read_file` purely to obtain global state. Read nearby context when you need it. Repeated lines share a hash but keep distinct line numbers.
+
+This map drives the UI. The model receives plain text instead: matches grouped under each file as `N:HASH|line`, with paths relative to a leading `Paths under <dir>` line when the paths share a directory, and match lines over 500 characters shortened (the hash still covers the full line):
+
+```
+Paths under /project/
+main.go
+10:719|func foo() {
+25:452|func foo() error {
+```
+
+`glob` results and grep's `file` mode use the same header with one path per line, and `bash` results reach the model as `exit_code: N` followed by the raw stdout and, when present, `stderr:` and its output.
 
 ## bash
 
@@ -260,8 +278,8 @@ type BashTool struct {
 
 **Limits:**
 - Timeout: 300 seconds
-- Inline output: 64KB max per stream before truncation
-- Truncated output preview: head/tail excerpt with omitted-byte count
+- Inline output: 32KB max per stream before truncation
+- Truncated output preview: the first 4KB and last 24KB, cut on line boundaries, with omitted line and byte counts. The tail gets most of the budget because failures and summaries usually appear at the end
 - Full truncated stdout is written to randomly named files under `~/.keen/bash/`, such as `keen-bash-*.stdout`
 - Stderr is returned only when the command exits non-zero; large captured stderr may be saved to `stderr_file`
 
@@ -286,7 +304,7 @@ When `truncated` is true, the agent should not rerun the same broad command just
 ```json
 {
   "exit_code": 0,
-  "stdout": "first preview...\n\n... (1048576 bytes omitted; full stdout saved to /Users/alice/.keen/bash/keen-bash-abc123.stdout) ...\n\nlast preview...",
+  "stdout": "first preview...\n\n... (20480 lines, 1048576 bytes omitted; full stdout saved to /Users/alice/.keen/bash/keen-bash-abc123.stdout) ...\n\nlast preview...",
   "truncated": true,
   "stdout_file": "/Users/alice/.keen/bash/keen-bash-abc123.stdout"
 ```
@@ -298,7 +316,6 @@ Replaces the agent's task list for multi-step work. Each call sends the complete
 **Parameters:**
 - `todos` (array, required, at most 30): items with
   - `content` (string): imperative description, e.g. "Run the tests"
-  - `activeForm` (string): present-continuous form shown while in progress, e.g. "Running the tests"
   - `status` (string): `pending`, `in_progress`, or `completed`; at most one item may be `in_progress`
 
 ## web_fetch
@@ -363,7 +380,7 @@ type CallMCPTool struct {
 }
 ```
 
-Large results return a preview plus the on-disk cache file:
+Results over 32 KB return a preview plus the on-disk cache file; the preview's omitted-output marker names that file:
 
 ```json
 {
@@ -373,7 +390,7 @@ Large results return a preview plus the on-disk cache file:
 }
 ```
 
-Use read_file with offset/limit or grep with path set to `artifact_path` to inspect large results incrementally.
+The model receives the content as plain text (with a cached-result note on cache hits), so it reads the saved path from the marker and inspects it with grep or read_file offset/limit. `web_fetch` results are sent the same way, prefixed with the HTTP status when it is not 200.
 
 ## DiffEmitter
 

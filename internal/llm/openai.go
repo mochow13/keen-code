@@ -783,7 +783,7 @@ func (c *OpenAICompatibleClient) executeTools(
 		}
 		slog.Debug("Tool request", "tool", tc.Function.Name, "input", input)
 		execution := executeTool(ctx, registry, tc.Function.Name, input, eventCh)
-		toolOutput := history.SerializeJSON(execution.LLMOutput)
+		toolOutput := history.ToolOutputText(execution.LLMOutput)
 		if execution.Err != nil {
 			toolOutput = history.SerializeJSON(map[string]any{"error": execution.Err.Error()})
 		}

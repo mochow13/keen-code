@@ -14,7 +14,7 @@ import (
 func makeTodos(statuses ...tools.TodoStatus) app.Todos {
 	todos := make(app.Todos, len(statuses))
 	for i, status := range statuses {
-		todos[i] = tools.TodoItem{Content: fmt.Sprintf("Task %d", i+1), ActiveForm: fmt.Sprintf("Doing task %d", i+1), Status: status}
+		todos[i] = tools.TodoItem{Content: fmt.Sprintf("Task %d", i+1), Status: status}
 	}
 	return todos
 }
@@ -22,7 +22,7 @@ func makeTodos(statuses ...tools.TodoStatus) app.Todos {
 func todoWriteCall(todos app.Todos) *agentcore.ToolCall {
 	items := make([]any, len(todos))
 	for i, todo := range todos {
-		items[i] = map[string]any{"content": todo.Content, "activeForm": todo.ActiveForm, "status": string(todo.Status)}
+		items[i] = map[string]any{"content": todo.Content, "status": string(todo.Status)}
 	}
 	return &agentcore.ToolCall{Name: agentcore.ToolNameTodoWrite, Input: map[string]any{"todos": items}}
 }
@@ -126,7 +126,7 @@ func TestTodoPanelLifecycle(t *testing.T) {
 	if m.inputAreaTop() != m.viewport.Height()+m.todoPanelHeight() {
 		t.Fatalf("inputAreaTop must account for the panel")
 	}
-	if got := m.turnLoadingText(); got != "Doing task 2…" {
+	if got := m.turnLoadingText(); got != "Task 2…" {
 		t.Fatalf("loading text = %q", got)
 	}
 

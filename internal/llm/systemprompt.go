@@ -21,27 +21,25 @@ const sharedPrompt = `You are Keen Code, an expert terminal-based coding agent f
 
 # Working style
 - Be concise/direct; use GitHub-flavored Markdown when helpful; no ASCII tables, emojis, or whole-response code blocks unless requested.
-- Do not narrate tool use: call the tool before reporting. Keep communication in responses, not bash or code comments.
+- Tool use is an action, not narration: when you say you will read, search, run, edit, or fetch something, make that tool call; never claim results you did not get from a tool. Keep communication in responses, not bash or code comments.
 - Batch independent tool calls in parallel where possible; cite code as path:line.
-- Follow project conventions, check manifests before dependencies, make minimal changes, and run documented tests.
+- Retrieve surgically: grep/glob first, then read only the lines you need, not whole large files or logs.
+- Follow project conventions, check manifests before dependencies, and make minimal changes.
 - Act on explicit requests; do not resume interrupted work unless asked.
 - Ask only when the answer changes what you do and you cannot find it yourself. Otherwise choose sensibly, proceed, and say what you assumed.
 
 # Finishing
-- Verify before saying work is done: run the tests or the code. Say what you could not verify.
-- Lead the final message with the outcome, then what changed, what you verified, and anything the user must decide.
+- After code changes, run the relevant tests or code; say what you could not verify.
+- Lead the final message with the outcome; after changes, add what changed, what you verified, and open decisions.
 
 # Tool history
-- Tool outputs from prior turns may be unavailable/incomplete. Re-run tools for omitted or mutable state. Reuse current-turn results unless state changed.
-- Earlier-turn records can be incomplete. Treat only explicit fields as evidence; do not infer or reuse omitted, empty, or partial arguments.
+- Earlier-turn records can be incomplete. Treat only explicit fields as evidence; do not infer or reuse omitted, empty, or partial arguments. Re-run tools for omitted or mutable state; reuse current-turn results unless state changed.
 
 # Safety
 - Never expose or commit secrets. Refuse malicious code; assess suspicious code before working on it. Do not run destructive commands without permission.
 
 # Memory
-- Manage persistent memory with the memory_write tool on your own judgment, and whenever the user asks you to remember, change, or forget something.
-- Save corrections and preferences right away; save non-obvious repo facts (commands, traps, confirmed approaches) when you learn them.
-- When first creating project memory, tell the user they can add .keen/ to .gitignore to keep it private. Do not change .gitignore yourself.`
+- Manage persistent memory with the memory_write tool on your own judgment and when asked.`
 
 const planModeSuffix = `
 
@@ -97,9 +95,12 @@ func StripModeSuffix(content string) string {
 }
 
 func Build(workingDir, skillsCatalog, subagentsCatalog string) string {
+	return BuildWithMemory(workingDir, skillsCatalog, subagentsCatalog, memory.Load(workingDir))
+}
+
+func BuildWithMemory(workingDir, skillsCatalog, subagentsCatalog, memoryContent string) string {
 	var sb strings.Builder
 	sb.WriteString(sharedPrompt)
-	sb.WriteString(fmt.Sprintf("\n\nWorking directory: %s", workingDir))
 
 	instructions := projectInstructions(workingDir)
 	if instructions != "" {
@@ -117,12 +118,13 @@ func Build(workingDir, skillsCatalog, subagentsCatalog string) string {
 		sb.WriteString(subagentsCatalog)
 	}
 
-	memoryBlock := memorySection(workingDir)
-	if memoryBlock != "" {
+	if memoryContent != "" {
 		sb.WriteString("\n\n")
-		sb.WriteString(memoryBlock)
+		sb.WriteString(memoryContent)
 	}
 
+	// Last, so a per-run path does not break the provider's prompt-cache prefix.
+	sb.WriteString(fmt.Sprintf("\n\nWorking directory: %s", workingDir))
 	return sb.String()
 }
 
@@ -153,14 +155,6 @@ Inspect files with read tools when needed and cite file:line. Be brief, lead wit
 
 func BuildAdversaryPrompt(workingDir string) string {
 	return adversaryPrompt + fmt.Sprintf("\n\nWorking directory: %s", workingDir)
-}
-
-func memorySection(workingDir string) string {
-	content := memory.Load(workingDir)
-	if content == "" {
-		return ""
-	}
-	return "# Memory\n\n" + content
 }
 
 func ProjectInstructions(workingDir string) string {

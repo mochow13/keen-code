@@ -15,6 +15,7 @@ const (
 	maxFileSize   = 25 * 1024 * 1024 // 25MB
 	defaultLimit  = 1000
 	maxLineLength = 1000
+	maxReadBytes  = 32 * 1024
 )
 
 type ReadFileTool struct {
@@ -34,25 +35,15 @@ func (t *ReadFileTool) Name() string {
 }
 
 func (t *ReadFileTool) Description() string {
-	return `Read a UTF-8 text file after filesystem policy + user permission checks.
+	return `Read a UTF-8 text file.
 
-Use this through the tool API whenever you say you will read, inspect, open, view, or check a file. Do not merely describe reading a file in assistant text.
+Each call returns at most 1000 lines or 32 KB, whichever comes first.
 
-- Use this when you know the exact file path and need its contents
-- Do not use this when you are unsure of the filename — use glob to find it first
-- Do not use this to search for content across files — use grep instead
-- By default, this returns up to 1000 lines from the start of the file
-- Use offset and limit to read a specific line range
-- Call this tool in parallel when you already know multiple files you need to inspect
-- Avoid many tiny repeated reads. If you need surrounding context, read a larger window with limit
-- If the result is truncated, continue with offset only when the missing section is needed
-- For code tracing, read the primary implementation file first, then callers/tests only if needed
-
-IMPORTANT:
-- The file must be valid UTF-8 text and under 25 MB. Binary files and files with invalid UTF-8 are rejected.
-- Content is returned with every displayed line prefixed by an "N:HASH|" anchor: the 1-based line number and a three-character hash of that line's full raw content (e.g. "1:a3f|package tools").
-- Use "LINE:HASH" to address that exact line in a later edit. Do not copy the anchor prefix into edited content.
-- Long lines are truncated to keep tool results bounded; the anchor hash always covers the full line, so it stays valid for edits.`
+- Retrieve surgically. For large files, logs, and data files, grep for the lines you need, then read only that range with offset and limit. Do not read a whole large file to skim or summarize it.
+- Use glob when you are unsure of the path. Read several known files in parallel.
+- If the result ends with a truncation note, continue from the offset it gives only when you need the rest.
+- Every line is prefixed "N:HASH|": the 1-based line number and a hash of the full line. Use "LINE:HASH" as an edit_file anchor, and never copy the prefix into file content. Lines over 1000 characters are shortened for display, but the hash still covers the full line.
+- Binary files, invalid UTF-8, and files over 25 MB are rejected.`
 }
 
 func (t *ReadFileTool) InputSchema() map[string]any {
@@ -65,7 +56,7 @@ func (t *ReadFileTool) InputSchema() map[string]any {
 			},
 			"offset": map[string]any{
 				"type":        "integer",
-				"description": "Optional 1-based line number to start reading from (defaults to 1)",
+				"description": "Optional 1-based line number to start from (defaults to 1)",
 			},
 			"limit": map[string]any{
 				"type":        "integer",
@@ -140,13 +131,18 @@ func (t *ReadFileTool) Execute(ctx context.Context, input any) (any, error) {
 		return nil, err
 	}
 
-	return map[string]any{
+	result := map[string]any{
 		"content":     content,
+		"offset":      offset,
 		"bytes_read":  bytesRead,
 		"lines_read":  linesRead,
 		"total_lines": totalLines,
 		"truncated":   truncated,
-	}, nil
+	}
+	if truncated {
+		result["next_offset"] = offset + linesRead
+	}
+	return result, nil
 }
 
 func optionalPositiveInt(params map[string]any, name string, defaultValue int) (int, error) {
@@ -229,18 +225,24 @@ func formatFileContent(content []byte, offset, limit int) (formatted string, tot
 
 	start := offset - 1
 	end := min(start+limit, total)
-	truncated = end < total
-	selected := lines[start:end]
-	numbered := make([]string, 0, len(selected))
-	for i, line := range selected {
-		bytesRead += len(line)
+	numbered := make([]string, 0, end-start)
+	outputBytes := 0
+	for i, line := range lines[start:end] {
 		hash := computeLineHash(line)
 		display := string(line)
 		if runes := []rune(display); len(runes) > maxLineLength {
 			display = string(runes[:maxLineLength]) + "... (line truncated)"
 		}
-		numbered = append(numbered, fmt.Sprintf("%d:%s|%s", start+i+1, hash, display))
+		entry := fmt.Sprintf("%d:%s|%s", start+i+1, hash, display)
+		// Always return at least one line so the caller can make progress.
+		if len(numbered) > 0 && outputBytes+len(entry)+1 > maxReadBytes {
+			break
+		}
+		outputBytes += len(entry) + 1
+		bytesRead += len(line)
+		numbered = append(numbered, entry)
 	}
+	truncated = start+len(numbered) < total
 
-	return strings.Join(numbered, "\n"), total, len(selected), bytesRead, truncated, nil
+	return strings.Join(numbered, "\n"), total, len(numbered), bytesRead, truncated, nil
 }

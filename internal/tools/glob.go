@@ -10,7 +10,7 @@ import (
 	"github.com/mochow13/keen-code/internal/filesystem"
 )
 
-const maxFileLimit = 1000
+const maxFileLimit = 200
 
 type GlobTool struct {
 	guard               *filesystem.Guard
@@ -29,22 +29,11 @@ func (t *GlobTool) Name() string {
 }
 
 func (t *GlobTool) Description() string {
-	return `Search for files matching a glob pattern after filesystem policy + user permission checks.
+	return `Find files matching a glob pattern.
 
-Use this through the tool API whenever you say you will find, list, locate, discover, inspect paths, or check which files exist. Do not merely describe file discovery in assistant text.
-
-Use this to discover files when you don't know the exact path. This tool is fast and
-should be your first step when exploring a codebase.
-
-Tips:
-- Results are capped at 1000 files. Narrow your pattern or path if you hit this limit.
-- When exploring, issue multiple likely glob patterns in parallel instead of trying one pattern at a time.
-- Prefer specific roots and patterns over broad repository-wide scans.
-- After globbing, read only the files most likely to answer the user's question.
-
-Examples: '*.go', '**/*.md', 'src/**/*_test.go', 'cmd/*/main.go'.
-
-LLM responses may include common_prefix; prepend it to every entry in files to reconstruct each full path.`
+- Use it first when you do not know the exact path. Try several likely patterns in parallel, from specific roots.
+- Results stop at 200 files.
+- When a "Paths under <dir>" line leads the result, the listed paths are relative to that directory.`
 }
 
 func (t *GlobTool) InputSchema() map[string]any {
@@ -53,11 +42,11 @@ func (t *GlobTool) InputSchema() map[string]any {
 		"properties": map[string]any{
 			"pattern": map[string]any{
 				"type":        "string",
-				"description": "Glob pattern to match files (e.g., '*.go', '**/*.md', 'src/**/*_test.go'). Use '**/' for recursive matching. Prefer specific patterns over broad ones like '**/*'.",
+				"description": "Glob pattern, e.g. '*.go', '**/*.md', 'src/**/*_test.go'; '**/' matches recursively",
 			},
 			"path": map[string]any{
 				"type":        "string",
-				"description": "Optional base directory for the search (defaults to working directory). Use this to narrow the search scope.",
+				"description": "Optional base directory (defaults to the working directory)",
 			},
 		},
 		"required":             []string{"pattern"},
@@ -122,18 +111,21 @@ func (t *GlobTool) Execute(ctx context.Context, input any) (any, error) {
 		}
 	}
 
-	files, err := t.searchFiles(resolvedBasePath, pattern)
+	files, truncated, err := t.searchFiles(resolvedBasePath, pattern)
 	if err != nil {
 		return nil, err
 	}
 
-	return map[string]any{
-		"files": files,
-	}, nil
+	output := map[string]any{"files": files}
+	if truncated {
+		output["truncated"] = true
+	}
+	return output, nil
 }
 
-func (t *GlobTool) searchFiles(basePath, pattern string) ([]string, error) {
+func (t *GlobTool) searchFiles(basePath, pattern string) ([]string, bool, error) {
 	var matches []string
+	truncated := false
 	seen := make(map[string]bool)
 
 	err := filepath.WalkDir(basePath, func(path string, d fs.DirEntry, err error) error {
@@ -164,7 +156,8 @@ func (t *GlobTool) searchFiles(basePath, pattern string) ([]string, error) {
 
 		if matched {
 			if len(matches) >= maxFileLimit {
-				return fmt.Errorf("search too broad: found more than %d files matching pattern %q", maxFileLimit, pattern)
+				truncated = true
+				return fs.SkipAll
 			}
 			normalizedPath := filepath.Clean(path)
 			if !seen[normalizedPath] {
@@ -177,8 +170,8 @@ func (t *GlobTool) searchFiles(basePath, pattern string) ([]string, error) {
 	})
 
 	if err != nil {
-		return nil, fmt.Errorf("search failed: %w", err)
+		return nil, false, fmt.Errorf("search failed: %w", err)
 	}
 
-	return matches, nil
+	return matches, truncated, nil
 }

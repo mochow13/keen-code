@@ -17,9 +17,8 @@ const (
 )
 
 type TodoItem struct {
-	Content    string     `json:"content"`
-	ActiveForm string     `json:"activeForm"`
-	Status     TodoStatus `json:"status"`
+	Content string     `json:"content"`
+	Status  TodoStatus `json:"status"`
 }
 
 type TodoList []TodoItem
@@ -56,7 +55,7 @@ func (t *TodoWriteTool) Name() string { return TodoWriteToolName }
 func (t *TodoWriteTool) Description() string {
 	return "Create or update the task list for the current work. Always send the complete list; it replaces the previous one. " +
 		"Use it for work with three or more distinct steps or when the user gives several tasks; skip it for trivial requests. " +
-		"Keep exactly one task in_progress while working, mark a task completed immediately after finishing it, and send an empty list to clear it."
+		"Keep exactly one task in_progress. Send updates in the same response as your next tool calls, not as a call of their own. Send an empty list to clear it."
 }
 
 func (t *TodoWriteTool) InputSchema() map[string]any {
@@ -67,10 +66,9 @@ func (t *TodoWriteTool) InputSchema() map[string]any {
 				"type": "array", "maxItems": maxTodoItems,
 				"description": "The complete, ordered task list.",
 				"items": map[string]any{"type": "object", "properties": map[string]any{
-					"content":    map[string]any{"type": "string", "description": "Imperative task description, e.g. \"Run the tests\""},
-					"activeForm": map[string]any{"type": "string", "description": "Present-continuous form shown while in progress, e.g. \"Running the tests\""},
-					"status":     map[string]any{"type": "string", "enum": []string{string(TodoPending), string(TodoInProgress), string(TodoCompleted)}},
-				}, "required": []string{"content", "activeForm", "status"}, "additionalProperties": false},
+					"content": map[string]any{"type": "string", "description": "Imperative task description, e.g. \"Run the tests\""},
+					"status":  map[string]any{"type": "string", "enum": []string{string(TodoPending), string(TodoInProgress), string(TodoCompleted)}},
+				}, "required": []string{"content", "status"}, "additionalProperties": false},
 			},
 		},
 		"required": []string{"todos"}, "additionalProperties": false,
@@ -91,7 +89,7 @@ func (t *TodoWriteTool) Execute(_ context.Context, input any) (any, error) {
 		return "Task list cleared.", nil
 	}
 	done, total := todos.Counts()
-	return fmt.Sprintf("Task list updated (%d/%d completed). Keep it current: one task in_progress at a time, mark tasks completed as soon as they are done.", done, total), nil
+	return fmt.Sprintf("Task list updated (%d/%d completed).", done, total), nil
 }
 
 func AppendTodoContext(content string, todos TodoList) string {
@@ -116,7 +114,7 @@ func ParseTodoWriteInput(input any) (TodoList, error) {
 	rawTodos, ok := params["todos"].([]any)
 	if !ok {
 		if _, exists := params["todos"]; !exists {
-			return nil, missingRequiredParameter(TodoWriteToolName, "todos", `{"todos":[{"content":"Run the tests","activeForm":"Running the tests","status":"in_progress"}]}`, "Send the complete list, or an empty list to clear it")
+			return nil, missingRequiredParameter(TodoWriteToolName, "todos", `{"todos":[{"content":"Run the tests","status":"in_progress"}]}`, "Send the complete list, or an empty list to clear it")
 		}
 		return nil, fmt.Errorf("invalid input: todos must be an array")
 	}
@@ -135,11 +133,6 @@ func ParseTodoWriteInput(input any) (TodoList, error) {
 		if content == "" {
 			return nil, fmt.Errorf("invalid input: todos[%d].content must be a non-empty string", i)
 		}
-		activeForm, _ := item["activeForm"].(string)
-		activeForm = strings.TrimSpace(activeForm)
-		if activeForm == "" {
-			return nil, fmt.Errorf("invalid input: todos[%d].activeForm must be a non-empty string", i)
-		}
 		status, _ := item["status"].(string)
 		switch TodoStatus(status) {
 		case TodoPending, TodoCompleted:
@@ -148,7 +141,7 @@ func ParseTodoWriteInput(input any) (TodoList, error) {
 		default:
 			return nil, fmt.Errorf("invalid input: todos[%d].status must be one of pending, in_progress, completed", i)
 		}
-		todos[i] = TodoItem{Content: content, ActiveForm: activeForm, Status: TodoStatus(status)}
+		todos[i] = TodoItem{Content: content, Status: TodoStatus(status)}
 	}
 	if inProgress > 1 {
 		return nil, fmt.Errorf("invalid input: only one task may be in_progress at a time, got %d", inProgress)

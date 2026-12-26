@@ -46,21 +46,15 @@ func (t *EditFileTool) Name() string {
 }
 
 func (t *EditFileTool) Description() string {
-	return `Edit a file with hash-anchored operations. The file must already exist.
+	return `Edit an existing file with hash-anchored operations. Use write_file to create a file or replace all of it.
 
-Use this for targeted modifications to existing files. Prefer this over write_file
-when you only need to change part of a file.
+Each op addresses lines by LINE:HASH anchors (line number + 3-character hash) from read_file or grep output:
+- replace (default): replace the start line, or the inclusive start..end range, with text. Empty text deletes it.
+- insert_after / insert_before: insert text after or before the start line.
+- insert_head / insert_tail: insert text at the start or end of the file; no anchor.
 
-Each op addresses lines with LINE:HASH anchors (line number + 3-character hash) taken from read_file or grep output:
-- replace (default): replaces the line at start, or the inclusive start..end range, with text. Empty text deletes the range.
-- insert_after / insert_before: insert text after or before the anchored line.
-- insert_head / insert_tail: insert text at the start or end of the file; these ops take no anchor.
-
-IMPORTANT:
-- Read the file first to obtain current N:HASH| anchors; a stale hash is rejected, so re-read after any change.
-- Put all edits to one file in one ops array. The tool validates every anchor against one file snapshot and applies the edits atomically.
-- You may emit separate calls for different files in one turn. Read the file again before making a later same-file edit.
-- On a line/hash mismatch, re-read the affected area and retry with fresh anchors.`
+- Put every edit to one file in one ops array: all anchors are checked against one file snapshot and applied atomically. Different files can be edited in separate calls in the same turn.
+- Anchors go stale once a file changes. Re-read before a later edit to the same file, and after a hash mismatch re-read the affected lines and retry.`
 }
 
 func (t *EditFileTool) InputSchema() map[string]any {
@@ -72,28 +66,27 @@ func (t *EditFileTool) InputSchema() map[string]any {
 				"description": "Absolute or relative path to the file to edit",
 			},
 			"ops": map[string]any{
-				"type":        "array",
-				"minItems":    1,
-				"description": "Non-empty array of edit operations for this one file, all validated against one file snapshot and applied atomically.",
+				"type":     "array",
+				"minItems": 1,
 				"items": map[string]any{
 					"type": "object",
 					"properties": map[string]any{
 						"op": map[string]any{
 							"type":        "string",
 							"enum":        []string{opReplace, opInsertAfter, opInsertBefore, opInsertHead, opInsertTail},
-							"description": "Operation kind, defaults to \"replace\". replace swaps the anchored line (or start..end range) for text; insert_after and insert_before insert text relative to the anchored line; insert_head and insert_tail insert text at the file start/end and take no anchor.",
+							"description": "Defaults to replace",
 						},
 						"start": map[string]any{
 							"type":        "string",
-							"description": "LINE:HASH anchor for replace, insert_after, and insert_before. Required for those ops; not used by insert_head/insert_tail.",
+							"description": "LINE:HASH anchor; required except for insert_head and insert_tail",
 						},
 						"end": map[string]any{
 							"type":        "string",
-							"description": "Optional inclusive end LINE:HASH anchor; allowed only for replace, making it a range replacement.",
+							"description": "Inclusive end LINE:HASH anchor of a replace range",
 						},
 						"text": map[string]any{
 							"type":        "string",
-							"description": "Replacement or inserted text. May be multiline. Empty text deletes a replace range.",
+							"description": "Replacement or inserted text; may be multiline",
 						},
 					},
 					"additionalProperties": false,

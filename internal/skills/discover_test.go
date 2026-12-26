@@ -270,6 +270,15 @@ func TestCatalog_IncludesEnabledSkills(t *testing.T) {
 	}
 }
 
+func TestCatalog_ShowsHomePathsWithTilde(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	got := Catalog([]Skill{{Name: "demo", Description: "Demo skill", Location: filepath.Join(home, ".keen", "skills", "demo", "SKILL.md")}}, Config{})
+	if !strings.Contains(got, "→ read ~/.keen/skills/demo/SKILL.md") {
+		t.Fatalf("expected home-relative path, got %q", got)
+	}
+}
+
 func TestCatalog_ExcludesDisabledSkills(t *testing.T) {
 	cfg := Config{IsEnabled: map[string]bool{"demo": false}}
 	got := Catalog([]Skill{{Name: "demo", Description: "Demo skill", Location: "/tmp/demo/SKILL.md"}}, cfg)

@@ -346,7 +346,7 @@ func TestRunnerUsesLiveProfileProvider(t *testing.T) {
 	}
 }
 
-func TestChildPromptOrdersProfileBeforeSecurityProjectSkillsAndBoundary(t *testing.T) {
+func TestChildPromptOrdersProfileSecurityProjectSkillsBoundaryThenWorkingDir(t *testing.T) {
 	runner := &Runner{
 		WorkingDir:       "/repo",
 		ProjectContext:   func() string { return "# Project Instructions\n\nRun race tests." },
@@ -354,8 +354,8 @@ func TestChildPromptOrdersProfileBeforeSecurityProjectSkillsAndBoundary(t *testi
 	}
 	prompt := runner.childPrompt(Profile{Instructions: "Return a typed handoff."})
 	parts := []string{
-		"# Profile Instructions", "Mandatory Security Instructions", "Working directory: /repo", "Run race tests.",
-		"Available Skills", "Never invoke, request, or simulate nested subagents",
+		"# Profile Instructions", "Mandatory Security Instructions", "Run race tests.",
+		"Available Skills", "Never invoke, request, or simulate nested subagents", "Working directory: /repo",
 	}
 	lastIndex := -1
 	for _, part := range parts {

@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	maxInlineMCPResultSize       = 64 * 1024
+	maxInlineMCPResultSize       = 32 * 1024
 	maxMemoryCachedMCPResultSize = 16 * 1024
 	mcpResultPreviewHeadSize     = 4 * 1024
 	mcpResultPreviewTailSize     = 2 * 1024
@@ -49,24 +49,14 @@ func (t *CallMCPTool) Name() string {
 func (t *CallMCPTool) Description() string {
 	return `Call a tool on a connected MCP (Model Context Protocol) server.
 
-Use this through the tool API whenever you say you will call, query, use, or check an MCP server or MCP tool. Do not merely describe MCP tool usage in assistant text.
+Before calling, read the server's skill file to find its tools, then the tool's schema file for its arguments:
+- Skill file:  ~/.keen/skills/mcp:<server>/SKILL.md
+- Schema file: ~/.keen/skills/mcp:<server>/schemas/<tool>.json
 
-Before calling, you must read the server's skill file to discover available tools, then you must read
-the tool's schema file to understand the required arguments:
-- Skill file:   ~/.keen/skills/mcp:<server>/SKILL.md
-- Schema file:  ~/.keen/skills/mcp:<server>/schemas/<tool>.json
-
-IMPORTANT:
-- Use the bare configured server name, for example "context7", not the skill name
-  "mcp:context7" and not a combined path like "mcp:context7/resolve-library-id".
-- Use the exact MCP tool name as it appears in the skill's "Available tools"
-  table, for example "resolve-library-id". Do not guess, abbreviate, or
-  transform names (e.g. swap "-" for "_"). If a call fails with "tool not
-  found", re-read the skill file and use a name from that table.
+- server is the bare configured name, for example "context7": not "mcp:context7" and not "mcp:context7/resolve-library-id".
+- tool is the exact name from the skill's "Available tools" table, for example "resolve-library-id". Do not guess or transform names (such as "-" to "_"). On "tool not found", re-read the skill file.
 - Arguments must match the tool's input schema exactly.
-- If the result is very large, the full output is saved to a file and the response includes
-  truncated: true, artifact_path, and a preview in content. Use read_file with offset/limit or
-  grep with path set to artifact_path to inspect the saved result incrementally.`
+- A result over 32 KB is cut to a preview whose omitted-output marker gives the path of the saved full result. Inspect that file with grep, or read_file with offset and limit.`
 }
 
 func (t *CallMCPTool) InputSchema() map[string]any {
@@ -87,7 +77,7 @@ func (t *CallMCPTool) InputSchema() map[string]any {
 			},
 			"checkCache": map[string]any{
 				"type":        "boolean",
-				"description": "Set true when the same call was made recently and the result is not expected to have changed; reuses the cached result. Set false or omit to call the server and refresh the cache",
+				"description": "Reuse a cached result for an identical recent call whose result should not have changed",
 			},
 		},
 		"required":             []string{"server", "tool"},
@@ -203,7 +193,7 @@ func (t *CallMCPTool) Execute(ctx context.Context, input any) (any, error) {
 	}
 
 	return map[string]any{
-		"content":       buildMCPPreview([]byte(content)),
+		"content":       buildMCPPreview([]byte(content), path),
 		"truncated":     true,
 		"artifact_path": path,
 	}, nil
@@ -320,7 +310,7 @@ func (t *CallMCPTool) lookupCache(key string) (map[string]any, bool) {
 		"cached_at": info.ModTime().UTC().Format(time.RFC3339),
 	}
 	if len(data) > maxInlineMCPResultSize {
-		output["content"] = buildMCPPreview(data)
+		output["content"] = buildMCPPreview(data, path)
 		output["truncated"] = true
 		output["artifact_path"] = path
 	}
@@ -345,16 +335,17 @@ func (t *CallMCPTool) storeCache(key, content string) (string, error) {
 	return path, nil
 }
 
-func buildMCPPreview(data []byte) string {
+func buildMCPPreview(data []byte, path string) string {
 	headSize := min(mcpResultPreviewHeadSize, len(data))
 	tailSize := min(mcpResultPreviewTailSize, len(data)-headSize)
 	tailStart := len(data) - tailSize
 	omitted := len(data) - headSize - tailSize
 
 	return fmt.Sprintf(
-		"%s\n\n... (%d bytes omitted; full result saved to artifact_path) ...\n\n%s",
+		"%s\n\n... (%d bytes omitted; full result saved to %s) ...\n\n%s",
 		string(data[:headSize]),
 		omitted,
+		path,
 		string(data[tailStart:]),
 	)
 }

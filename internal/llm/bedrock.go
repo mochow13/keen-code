@@ -727,13 +727,15 @@ func (c *BedrockClient) executeTools(
 		} else if output == nil {
 			output = map[string]any{}
 		}
+		var content brtypes.ToolResultContentBlock = &brtypes.ToolResultContentBlockMemberJson{Value: document.NewLazyDocument(output)}
+		if text, ok := output.(string); ok {
+			content = &brtypes.ToolResultContentBlockMemberText{Value: text}
+		}
 		resultBlocks = append(resultBlocks, &brtypes.ContentBlockMemberToolResult{
 			Value: brtypes.ToolResultBlock{
 				ToolUseId: aws.String(tu.id),
-				Content: []brtypes.ToolResultContentBlock{
-					&brtypes.ToolResultContentBlockMemberJson{Value: document.NewLazyDocument(output)},
-				},
-				Status: status,
+				Content:   []brtypes.ToolResultContentBlock{content},
+				Status:    status,
 			},
 		})
 		activities = append(activities, execution.Activity)

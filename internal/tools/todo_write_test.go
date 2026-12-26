@@ -15,7 +15,7 @@ func todoInput(items ...map[string]any) map[string]any {
 }
 
 func todo(content, status string) map[string]any {
-	return map[string]any{"content": content, "activeForm": content + "ing", "status": status}
+	return map[string]any{"content": content, "status": status}
 }
 
 func TestTodoWriteValidInput(t *testing.T) {
@@ -28,7 +28,7 @@ func TestTodoWriteValidInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(todos) != 3 || todos[0].Content != "Explore" || todos[1].Status != TodoInProgress || todos[1].ActiveForm != "Implementing" {
+	if len(todos) != 3 || todos[0].Content != "Explore" || todos[1].Status != TodoInProgress {
 		t.Fatalf("unexpected todos: %#v", todos)
 	}
 	out, err := tool.Execute(context.Background(), input)
@@ -61,7 +61,6 @@ func TestTodoWriteInvalidInput(t *testing.T) {
 		"todos not array": {input: map[string]any{"todos": "x"}, want: "must be an array"},
 		"item not object": {input: map[string]any{"todos": []any{"x"}}, want: "todos[0] must be an object"},
 		"empty content":   {input: todoInput(todo("  ", "pending")), want: "content must be a non-empty"},
-		"missing active":  {input: todoInput(map[string]any{"content": "A", "status": "pending"}), want: "activeForm must be a non-empty"},
 		"bad status":      {input: todoInput(todo("A", "done")), want: "status must be one of"},
 		"two in progress": {input: todoInput(todo("A", "in_progress"), todo("B", "in_progress")), want: "only one task may be in_progress"},
 		"too many":        {input: todoInput(tooMany...), want: "at most 30"},

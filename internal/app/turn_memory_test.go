@@ -45,8 +45,8 @@ func TestTurnMemoryBashCommandFromCompletedCall(t *testing.T) {
 func TestTurnMemoryKeepsOnlyLatestTodoWriteInput(t *testing.T) {
 	turn := &Turn{}
 	turn.ConfigureMemory(t.TempDir(), false)
-	first := map[string]any{"todos": []any{map[string]any{"content": "A", "activeForm": "Doing A", "status": "in_progress"}}}
-	second := map[string]any{"todos": []any{map[string]any{"content": "A", "activeForm": "Doing A", "status": "completed"}}}
+	first := map[string]any{"todos": []any{map[string]any{"content": "A", "status": "in_progress"}}}
+	second := map[string]any{"todos": []any{map[string]any{"content": "A", "status": "completed"}}}
 	turn.RecordToolCall(&agentcore.ToolCall{Name: agentcore.ToolNameTodoWrite, Input: first}, "")
 	turn.RecordToolCall(&agentcore.ToolCall{Name: agentcore.ToolNameReadFile}, "")
 	turn.RecordToolCall(&agentcore.ToolCall{Name: agentcore.ToolNameTodoWrite, Input: second}, "")
@@ -59,7 +59,7 @@ func TestTurnMemoryKeepsOnlyLatestTodoWriteInput(t *testing.T) {
 func TestTurnMemoryFailedTodoWriteKeepsLastValidInput(t *testing.T) {
 	turn := &Turn{}
 	turn.ConfigureMemory(t.TempDir(), false)
-	valid := map[string]any{"todos": []any{map[string]any{"content": "A", "activeForm": "Doing A", "status": "in_progress"}}}
+	valid := map[string]any{"todos": []any{map[string]any{"content": "A", "status": "in_progress"}}}
 	rejected := map[string]any{"todos": []any{}}
 	turn.RecordToolCall(&agentcore.ToolCall{Name: agentcore.ToolNameTodoWrite, Input: valid}, "")
 	turn.RecordToolCall(&agentcore.ToolCall{Name: agentcore.ToolNameTodoWrite, Input: rejected, Error: "invalid input"}, "")

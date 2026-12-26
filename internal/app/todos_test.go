@@ -12,7 +12,7 @@ import (
 func todoWriteInput(statuses ...string) map[string]any {
 	items := make([]any, len(statuses))
 	for i, status := range statuses {
-		items[i] = map[string]any{"content": "Task " + string(rune('A'+i)), "activeForm": "Doing " + string(rune('A'+i)), "status": status}
+		items[i] = map[string]any{"content": "Task " + string(rune('A'+i)), "status": status}
 	}
 	return map[string]any{"todos": items}
 }

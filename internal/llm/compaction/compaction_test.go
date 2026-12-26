@@ -72,7 +72,7 @@ func TestIsCancellation(t *testing.T) {
 func todoActivity(status string, todoStatuses ...string) core.HistoricalToolActivity {
 	items := make([]any, len(todoStatuses))
 	for i, s := range todoStatuses {
-		items[i] = map[string]any{"content": "Task " + string(rune('A'+i)), "activeForm": "Doing", "status": s}
+		items[i] = map[string]any{"content": "Task " + string(rune('A'+i)), "status": s}
 	}
 	return core.HistoricalToolActivity{Tool: "todo_write", Status: status, Input: map[string]any{"todos": items}}
 }

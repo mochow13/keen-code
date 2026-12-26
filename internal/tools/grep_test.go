@@ -2,9 +2,9 @@ package tools
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/mochow13/keen-code/internal/filesystem"
@@ -665,27 +665,20 @@ func TestGrepTool_Execute_BlockedPath(t *testing.T) {
 	}
 }
 
-func TestGrepTool_Execute_MatchLimit(t *testing.T) {
+func TestGrepTool_Execute_TruncatesAtMatchLimit(t *testing.T) {
 	tmpDir := t.TempDir()
-	guard := filesystem.NewGuard(tmpDir, nil)
-	tool := NewGrepTool(guard, nil)
-	ctx := context.Background()
-
-	for i := 0; i < 1001; i++ {
-		filename := fmt.Sprintf("file%d.txt", i)
-		err := os.WriteFile(filepath.Join(tmpDir, filename), []byte("match"), 0644)
-		if err != nil {
-			t.Fatal(err)
-		}
+	tool := NewGrepTool(filesystem.NewGuard(tmpDir, nil), nil)
+	if err := os.WriteFile(filepath.Join(tmpDir, "many.txt"), []byte(strings.Repeat("match\n", maxMatchLimit+5)), 0644); err != nil {
+		t.Fatal(err)
 	}
 
-	input := map[string]any{
-		"pattern":     "match",
-		"output_mode": "file",
+	result, err := tool.Execute(context.Background(), map[string]any{"pattern": "match"})
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
 	}
-	_, err := tool.Execute(ctx, input)
-	if err == nil {
-		t.Error("Execute() should return error when match limit exceeded")
+	output := result.(map[string]any)
+	if matches := output["matches"].([]map[string]any); len(matches) != maxMatchLimit || output["truncated"] != true {
+		t.Fatalf("got %d matches, truncated %v; want the first %d and truncated", len(matches), output["truncated"], maxMatchLimit)
 	}
 }
 
@@ -779,4 +772,25 @@ func TestGrepTool_Execute_LargeFileSkipped(t *testing.T) {
 		t.Fatalf("Execute() error = %v", err)
 	}
 
+}
+
+func TestGrepTool_Execute_SingleFilePath(t *testing.T) {
+	tmpDir := t.TempDir()
+	tool := NewGrepTool(filesystem.NewGuard(tmpDir, nil), nil)
+	target := filepath.Join(tmpDir, "app.log")
+	if err := os.WriteFile(target, []byte("INFO ok\nWARN slow\nINFO ok\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tmpDir, "other.log"), []byte("WARN elsewhere\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := tool.Execute(context.Background(), map[string]any{"pattern": "WARN", "path": target})
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	matches := result.(map[string]any)["matches"].([]map[string]any)
+	if len(matches) != 1 || matches[0]["line_number"] != 2 {
+		t.Fatalf("matches = %#v, want only line 2 of app.log", matches)
+	}
 }

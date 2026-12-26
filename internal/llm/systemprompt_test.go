@@ -31,6 +31,19 @@ func TestBuild_ContainsWorkingDir(t *testing.T) {
 	}
 }
 
+func TestBuild_WorkingDirIsLastForCacheStability(t *testing.T) {
+	skills := "# Skills\n\n- demo"
+	first := Build(t.TempDir(), skills, "")
+	second := Build(t.TempDir(), skills, "")
+	prefix, _, ok := strings.Cut(first, "\n\nWorking directory: ")
+	if !ok || !strings.HasPrefix(second, prefix+"\n\nWorking directory: ") {
+		t.Fatalf("prompts for different directories must share everything before the working directory:\n%s\n---\n%s", first, second)
+	}
+	if !strings.Contains(prefix, skills) {
+		t.Fatal("skills catalog must come before the working directory")
+	}
+}
+
 func TestBuild_AgentsMd_Found(t *testing.T) {
 	dir := t.TempDir()
 	content := "## My Project\nSome instructions here."
@@ -154,14 +167,14 @@ func TestStripModeSuffix_RemovesAppendedSuffix(t *testing.T) {
 func TestBuild_IncludesToolFollowThroughInstructions(t *testing.T) {
 	result := Build(t.TempDir(), "", "")
 	for _, expected := range []string{
-		"Do not narrate tool use",
-		"call the tool before reporting",
+		"Tool use is an action, not narration",
+		"make that tool call; never claim results you did not get from a tool",
 		"Batch independent tool calls in parallel where possible",
 		"Earlier-turn records can be incomplete",
 		"Treat only explicit fields as evidence",
 		"do not infer or reuse omitted, empty, or partial arguments",
 		"Re-run tools for omitted or mutable state",
-		"Reuse current-turn results unless state changed",
+		"reuse current-turn results unless state changed",
 		"Refuse malicious code; assess suspicious code before working on it",
 		"Manage persistent memory with the memory_write tool on your own judgment",
 	} {

@@ -1,20 +1,23 @@
 package tools
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mochow13/keen-code/internal/filesystem"
 )
 
 const (
 	bashTimeout             = 300 * time.Second
-	maxInlineOutputSize     = 64 * 1024
-	outputPreviewHeadSize   = 32 * 1024
-	outputPreviewTailSize   = 16 * 1024
+	maxInlineOutputSize     = 32 * 1024
+	outputPreviewHeadSize   = 4 * 1024
+	outputPreviewTailSize   = 24 * 1024
 	truncatedOutputFileMode = 0600
 )
 
@@ -35,44 +38,13 @@ func (t *BashTool) Name() string {
 }
 
 func (t *BashTool) Description() string {
-	return `Execute bash commands in the terminal. Use this through the tool API whenever you say you will run, execute, test, build, install, or invoke a shell command. Do not merely describe command execution in assistant text.
+	return `Execute a bash command in the working directory, for tests, builds, git, dependencies, and other shell-native work. For files, prefer read_file, grep, glob, edit_file, and write_file; a short read-only command is fine for a summary they cannot give, such as a line count or a jq query.
 
-This is a fallback tool — prefer
-dedicated tools when they exist:
-- read_file for reading files
-- write_file for creating files
-- edit_file for modifying files
-- glob for finding files by name
-- grep for searching file contents
+Set isDangerous=true (always prompts the user) for destructive, irreversible, or secret-exposing commands: deleting files or data, discarding history or changes (git reset --hard, force push), irreversible system or configuration changes, killing processes that could lose data, or printing environment variables, credentials, tokens, or keys. Leave it false for recoverable work: project edits, git add or commit, lint, tests, builds, running the project, installing dependencies. When unsure, set true.
 
-Do not use bash for reading files, file search, or content search when read_file,
-glob, or grep can do it. For read-only investigation, prefer dedicated tools
-because their output is structured for later reasoning.
-
-Use this for: running tests, installing dependencies, git operations, build commands,
-and other shell-native tasks not covered by dedicated tools.
-
-IMPORTANT:
-- Set isDangerous=true only for commands that are destructive or irreversible, or could expose secrets. This always prompts for user permission.
-- Dangerous commands include:
-  - permanently deleting files or directories, or overwriting data that cannot be recovered
-  - irreversibly discarding repository history or changes (for example, git reset --hard or force push)
-  - modifying system files or configuration in a way that cannot be readily reversed
-  - killing processes when doing so could cause data loss
-  - printing or otherwise exposing environment variables, credentials, tokens, private keys, or other secret material
-- Leave isDangerous=false for recoverable commands, including normal project-local edits and repository operations such as git add or git commit, as well as linting, tests, builds, running the project, and installing dependencies.
-- When uncertain whether an action is destructive, irreversible, or exposes secrets, set isDangerous=true.
-- Commands time out after 300 seconds.
-- Quote paths that may contain spaces.
-- Prefer single commands over long chains. For independent commands, use parallel
-  tool calls instead of chaining with &&.
-
-Large output handling:
-- Large stdout is truncated in the tool result and saved to stdout_file.
-- Stderr is returned only when the command exits non-zero; large captured stderr may be saved to stderr_file.
-- If truncated is true, do not rerun the same broad command just to see more output.
-- Inspect any saved stdout_file/stderr_file with read_file offset/limit or grep for targeted follow-up.
-- Prefer narrowing the original command or searching the captured file before reading many chunks.`
+- Times out after 300 seconds. Quote paths with spaces. Run independent commands as parallel calls instead of chaining with &&.
+- Keep output small with grep, head, tail, or quieter flags. Output over 32 KB per stream keeps its first 4 KB and last 24 KB, and the omitted-output marker gives the saved full output's path. Stderr is returned only on a non-zero exit.
+- After truncation, narrow the command or grep the saved file instead of rerunning it.`
 }
 
 func (t *BashTool) InputSchema() map[string]any {
@@ -81,11 +53,11 @@ func (t *BashTool) InputSchema() map[string]any {
 		"properties": map[string]any{
 			"command": map[string]any{
 				"type":        "string",
-				"description": "The bash command to execute. Quote paths with spaces. Prefer simple single commands over long chains.",
+				"description": "The bash command to execute",
 			},
 			"isDangerous": map[string]any{
 				"type":        "boolean",
-				"description": "Whether the command requires user permission for destructive, irreversible, or secret-exposing actions.",
+				"description": "True for destructive, irreversible, or secret-exposing commands; see the description",
 			},
 			"summary": map[string]any{
 				"type":        "string",
@@ -231,18 +203,19 @@ func summarizeCommandOutput(stream string, data []byte) (commandOutputSummary, e
 		return commandOutputSummary{}, err
 	}
 
-	headSize := min(outputPreviewHeadSize, len(data))
-	tailSize := min(outputPreviewTailSize, len(data)-headSize)
-	tailStart := len(data) - tailSize
-	omitted := len(data) - headSize - tailSize
+	// Keep most of the preview from the end, where failures and summaries usually are.
+	head := previewHead(data, outputPreviewHeadSize)
+	tail := previewTail(data[head:], outputPreviewTailSize)
+	omitted := data[head : len(data)-tail]
 
 	content := fmt.Sprintf(
-		"%s\n\n... (%d bytes omitted; full %s saved to %s) ...\n\n%s",
-		string(data[:headSize]),
-		omitted,
+		"%s\n\n... (%d lines, %d bytes omitted; full %s saved to %s) ...\n\n%s",
+		strings.TrimSuffix(string(data[:head]), "\n"),
+		bytes.Count(omitted, []byte("\n")),
+		len(omitted),
 		stream,
 		file,
-		string(data[tailStart:]),
+		string(data[len(data)-tail:]),
 	)
 
 	return commandOutputSummary{
@@ -250,6 +223,34 @@ func summarizeCommandOutput(stream string, data []byte) (commandOutputSummary, e
 		file:      file,
 		truncated: true,
 	}, nil
+}
+
+func previewHead(data []byte, limit int) int {
+	if len(data) <= limit {
+		return len(data)
+	}
+	if i := bytes.LastIndexByte(data[:limit], '\n'); i >= 0 {
+		return i + 1
+	}
+	n := limit
+	for n > 0 && !utf8.RuneStart(data[n]) {
+		n--
+	}
+	return n
+}
+
+func previewTail(data []byte, limit int) int {
+	if len(data) <= limit {
+		return len(data)
+	}
+	start := len(data) - limit
+	if i := bytes.IndexByte(data[start:], '\n'); i >= 0 && start+i+1 < len(data) {
+		return len(data) - (start + i + 1)
+	}
+	for start < len(data) && !utf8.RuneStart(data[start]) {
+		start++
+	}
+	return len(data) - start
 }
 
 func writeCommandOutputFile(stream string, data []byte) (string, error) {

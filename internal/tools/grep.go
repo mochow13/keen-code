@@ -13,7 +13,7 @@ import (
 	"github.com/mochow13/keen-code/internal/filesystem"
 )
 
-const maxMatchLimit = 1000
+const maxMatchLimit = 100
 
 type searchConfig struct {
 	pattern     string
@@ -24,9 +24,10 @@ type searchConfig struct {
 }
 
 type searchResult struct {
-	files   []string
-	matches []map[string]any
-	count   int
+	files     []string
+	matches   []map[string]any
+	count     int
+	truncated bool
 }
 
 type GrepTool struct {
@@ -46,24 +47,12 @@ func (t *GrepTool) Name() string {
 }
 
 func (t *GrepTool) Description() string {
-	return `Search for text patterns in files recursively after filesystem policy + user permission checks.
+	return `Search file contents recursively for a regex.
 
-Use this through the tool API whenever you say you will search, grep, look for references, find definitions, inspect usages, or check where something appears. Do not merely describe searching in assistant text.
-
-Use this to find specific text, function definitions, imports, or references across files.
-Do not use this when you already know the file — use read_file instead.
-
-Tips:
-- Escape regex metacharacters when searching for literal strings
-- Narrow your search with path and include to avoid scanning the entire tree 
-- Batch related grep searches in parallel when exploring a topic
-- Use grep for discovery, then read only the most relevant files
-- Do not repeatedly grep to exhaust all matches unless the user asks for exhaustive coverage
-- If there are many matches, narrow by path/include before reading files
-- Use output_mode=file first when you only need candidate files
-- Results are capped at 1000 matches. Use include and path to stay within this limit
-- Structured content matches include line_number and line_hash; the pair forms a LINE:HASH edit_file anchor. Read nearby context when you need it.
-- LLM responses may include common_prefix. Prepend it to every file path. Content-mode matches may be grouped by relative file path, with each match retaining line_number, line, and line_hash.`
+- This is the way to find specific content, including inside one large file, log, or data file: set path to that file, then read_file only the matching range with offset and limit.
+- Narrow with path and include. Use output_mode=file when you only need candidate files. Results stop at 100 matches.
+- Escape regex metacharacters for literal searches. Batch related searches in parallel. Do not grep repeatedly to exhaust every match unless asked.
+- Matches are grouped under each file as "N:HASH|line", the same LINE:HASH anchors read_file gives, usable directly in edit_file. When a "Paths under <dir>" line leads the result, file paths are relative to that directory.`
 }
 
 func (t *GrepTool) InputSchema() map[string]any {
@@ -72,20 +61,20 @@ func (t *GrepTool) InputSchema() map[string]any {
 		"properties": map[string]any{
 			"pattern": map[string]any{
 				"type":        "string",
-				"description": "Regular expression pattern (Go/RE2 syntax) to search for in file contents. Escape special characters with \\ when searching for literal text (e.g., 'fmt\\.Println').",
+				"description": "Regular expression (Go RE2 syntax), e.g. 'fmt\\.Println'",
 			},
 			"path": map[string]any{
 				"type":        "string",
-				"description": "Optional base directory for the search (defaults to working directory). Narrow this to a specific directory when possible.",
+				"description": "Optional file or directory to search (defaults to the working directory)",
 			},
 			"include": map[string]any{
 				"type":        "string",
-				"description": "Optional glob pattern to filter which files to search (e.g., '*.go', '**/*.md'). Use this to limit search to specific file types.",
+				"description": "Optional glob filter for file paths, e.g. '*.go' or '**/*.md'",
 			},
 			"output_mode": map[string]any{
 				"type":        "string",
 				"enum":        []string{"file", "content"},
-				"description": "Output mode: 'file' returns matching file paths only (good for discovery), 'content' returns matching lines with file and line number (defaults to 'content').",
+				"description": "'content' (default) returns matching lines; 'file' returns only matching file paths",
 			},
 		},
 		"required":             []string{"pattern"},
@@ -346,7 +335,8 @@ func (s *fileSearcher) addMatches(path string, matches []map[string]any) error {
 
 func (s *fileSearcher) addFileMatch(path string) error {
 	if s.result.count >= s.matchLimit {
-		return fmt.Errorf("search too broad: found more than %d matches", s.matchLimit)
+		s.result.truncated = true
+		return fs.SkipAll
 	}
 	s.result.files = append(s.result.files, path)
 	s.result.count++
@@ -356,7 +346,8 @@ func (s *fileSearcher) addFileMatch(path string) error {
 func (s *fileSearcher) addContentMatches(matches []map[string]any) error {
 	for _, m := range matches {
 		if s.result.count >= s.matchLimit {
-			return fmt.Errorf("search too broad: found more than %d matches", s.matchLimit)
+			s.result.truncated = true
+			return fs.SkipAll
 		}
 		s.result.matches = append(s.result.matches, m)
 		s.result.count++
@@ -399,8 +390,12 @@ func (s *fileSearcher) scanContentForMatches(path string, content []byte) ([]map
 }
 
 func (t *GrepTool) formatResult(config *searchConfig, result *searchResult) any {
+	output := map[string]any{"matches": result.matches}
 	if config.outputMode == "file" {
-		return map[string]any{"files": result.files}
+		output = map[string]any{"files": result.files}
 	}
-	return map[string]any{"matches": result.matches}
+	if result.truncated {
+		output["truncated"] = true
+	}
+	return output
 }

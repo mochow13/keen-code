@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/mochow13/keen-code/internal/filesystem"
 )
@@ -622,5 +623,47 @@ func TestBashTool_Execute_TruncatesLargeStdoutToKeenBashFile(t *testing.T) {
 	}
 	if len(content) != 70000 {
 		t.Fatalf("expected stdout file to contain 70000 bytes, got %d", len(content))
+	}
+}
+
+func TestSummarizeCommandOutput_KeepsWholeLinesAndFavorsTail(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	var data strings.Builder
+	for i := 1; i <= 2000; i++ {
+		fmt.Fprintf(&data, "line %04d %s\n", i, strings.Repeat("y", 40))
+	}
+	data.WriteString("FAIL: final error\n")
+
+	summary, err := summarizeCommandOutput("stdout", []byte(data.String()))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !summary.truncated || summary.file == "" {
+		t.Fatalf("expected truncated output saved to a file, got %#v", summary)
+	}
+	head, tail, ok := strings.Cut(summary.content, "\n\n... (")
+	if !ok {
+		t.Fatalf("missing omission marker: %q", summary.content)
+	}
+	_, tail, _ = strings.Cut(tail, ") ...\n\n")
+	if !strings.HasPrefix(head, "line 0001 ") || !strings.HasPrefix(tail, "line ") || !strings.HasSuffix(tail, "FAIL: final error\n") {
+		t.Fatalf("preview must start and end on whole lines and keep the final error:\nhead end %q\ntail start %q", head[len(head)-20:], tail[:20])
+	}
+	if len(tail) <= len(head) || len(head) > outputPreviewHeadSize || len(tail) > outputPreviewTailSize {
+		t.Fatalf("head %d bytes, tail %d bytes; want a small head and a larger tail", len(head), len(tail))
+	}
+	if !strings.Contains(summary.content, "lines, ") || !strings.Contains(summary.content, "bytes omitted") {
+		t.Fatalf("marker must report omitted lines and bytes: %q", summary.content[len(head):len(head)+120])
+	}
+}
+
+func TestSummarizeCommandOutput_SplitsLongLineOnRuneBoundaries(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	summary, err := summarizeCommandOutput("stdout", []byte(strings.Repeat("é", maxInlineOutputSize)))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !utf8.ValidString(summary.content) {
+		t.Fatal("preview must not split a multi-byte rune")
 	}
 }

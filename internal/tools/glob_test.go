@@ -359,7 +359,7 @@ func TestGlobTool_Execute_AbsolutePathPattern(t *testing.T) {
 	}
 }
 
-func TestGlobTool_Execute_FileLimit(t *testing.T) {
+func TestGlobTool_Execute_TruncatesAtFileLimit(t *testing.T) {
 	tmpDir := t.TempDir()
 
 	for i := 0; i <= maxFileLimit; i++ {
@@ -373,14 +373,13 @@ func TestGlobTool_Execute_FileLimit(t *testing.T) {
 	tool := NewGlobTool(guard, nil)
 	ctx := context.Background()
 
-	input := map[string]any{"pattern": "*.txt"}
-	_, err := tool.Execute(ctx, input)
-	if err == nil {
-		t.Error("expected error for exceeding file limit")
+	result, err := tool.Execute(ctx, map[string]any{"pattern": "*.txt"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
 	}
-
-	if err.Error() != fmt.Sprintf("search failed: search too broad: found more than %d files matching pattern \"*.txt\"", maxFileLimit) {
-		t.Errorf("unexpected error message: %v", err)
+	output := result.(map[string]any)
+	if files := output["files"].([]string); len(files) != maxFileLimit || output["truncated"] != true {
+		t.Fatalf("got %d files, truncated %v; want the first %d and truncated", len(files), output["truncated"], maxFileLimit)
 	}
 }
 

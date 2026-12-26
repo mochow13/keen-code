@@ -9,6 +9,7 @@ import (
 	"github.com/mochow13/keen-code/internal/llm"
 	"github.com/mochow13/keen-code/internal/llm/compaction"
 	"github.com/mochow13/keen-code/internal/llm/core"
+	"github.com/mochow13/keen-code/internal/memory"
 	"github.com/mochow13/keen-code/internal/skills"
 	"github.com/mochow13/keen-code/internal/subagents"
 	"github.com/mochow13/keen-code/internal/tools"
@@ -25,6 +26,7 @@ type AppState struct {
 	skills          skills.Discovery
 	skillsConfig    skills.Config
 	subagents       subagents.Discovery
+	memorySnapshot  *string
 }
 
 func New(client llm.LLMClient, workingDir string) *AppState {
@@ -66,6 +68,21 @@ func (s *AppState) GetMessageText() []core.Message {
 
 func (s *AppState) ClearMessages() {
 	s.messages = []core.Message{}
+	s.memorySnapshot = nil
+}
+
+// Re-reading memory after a memory_write would change the system prompt and
+// invalidate the cached history; the model still sees its write in history.
+func (s *AppState) memoryContent() string {
+	if s.memorySnapshot == nil {
+		content := memory.Load(s.workingDir)
+		s.memorySnapshot = &content
+	}
+	return *s.memorySnapshot
+}
+
+func (s *AppState) systemPrompt() string {
+	return llm.BuildWithMemory(s.workingDir, s.SkillsCatalog(), s.SubagentsCatalog(), s.memoryContent())
 }
 
 func (s *AppState) ReloadSkills() skills.Discovery {
@@ -182,6 +199,7 @@ func WithoutSystemMessages(messages []core.Message) []core.Message {
 
 func (s *AppState) ReplaceMessages(messages []core.Message) {
 	s.messages = core.CloneMessages(messages)
+	s.memorySnapshot = nil
 }
 
 func (s *AppState) StreamChat(ctx context.Context, cfg *config.ResolvedConfig, opts ...core.StreamOptions) (<-chan core.StreamEvent, error) {
@@ -213,7 +231,7 @@ func (s *AppState) AddUserMessage(content string) string {
 func (s *AppState) systemPromptMessage() core.Message {
 	return core.Message{
 		Role:    core.RoleSystem,
-		Content: llm.Build(s.workingDir, s.SkillsCatalog(), s.SubagentsCatalog()),
+		Content: s.systemPrompt(),
 	}
 }
 
@@ -320,6 +338,7 @@ func (s *AppState) ApplyCompaction(summary string, todos tools.TodoList) error {
 		return err
 	}
 	s.messages = []core.Message{message}
+	s.memorySnapshot = nil
 	return nil
 }
 
@@ -402,7 +421,7 @@ func (s *AppState) ClearContextMetrics() {
 // provider has reported input token usage, category counts are scaled so they
 // sum to the reported total; otherwise raw heuristic estimates are returned.
 func (s *AppState) GetContextBreakdown() core.ContextBreakdown {
-	systemPrompt := llm.Build(s.workingDir, s.SkillsCatalog(), s.SubagentsCatalog())
+	systemPrompt := s.systemPrompt()
 
 	var toolDefs []core.ContextToolDef
 	if s.toolRegistry == nil {

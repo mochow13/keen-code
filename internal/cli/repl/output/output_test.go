@@ -795,7 +795,7 @@ func TestResponsiveShellOutputAndRules(t *testing.T) {
 
 func TestFormatTodoWriteToolDone(t *testing.T) {
 	todo := func(content, status string) any {
-		return map[string]any{"content": content, "activeForm": content, "status": status}
+		return map[string]any{"content": content, "status": status}
 	}
 	tests := []struct {
 		name  string
