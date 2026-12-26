@@ -228,7 +228,7 @@ func TestDenyToolRegistry_ExecutionEmitsRejectedToolEnd(t *testing.T) {
 	}
 	events := make(chan core.StreamEvent, 2)
 
-	execution := executeTool(context.Background(), denyToolRegistry(registry), tool.Name(), map[string]any{"value": "ok"}, events)
+	execution := executeTool(context.Background(), denyToolRegistry(registry), tool.Name(), "", nil, map[string]any{"value": "ok"}, events)
 
 	if execution.Err == nil || execution.Err.Error() != toolCallsDisabledMessage {
 		t.Fatalf("expected rejection error, got %v", execution.Err)
@@ -258,7 +258,7 @@ func TestExecuteTool_CompletedEventRetainsBashInput(t *testing.T) {
 	}
 	events := make(chan core.StreamEvent, 2)
 	input := map[string]any{"command": "go test ./..."}
-	result := executeTool(context.Background(), registry, tool.Name(), input, events)
+	result := executeTool(context.Background(), registry, tool.Name(), "", nil, input, events)
 	if result.Err != nil {
 		t.Fatal(result.Err)
 	}

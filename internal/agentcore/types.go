@@ -3,6 +3,7 @@ package agentcore
 import (
 	"time"
 
+	"github.com/mochow13/keen-code/internal/llm/core"
 	"github.com/mochow13/keen-code/internal/tools"
 )
 
@@ -37,17 +38,23 @@ func (m *TurnMemory) IsEmpty() bool {
 }
 
 type HistoricalToolActivity struct {
-	TextOffset     int            `json:"text_offset"`
-	Tool           string         `json:"tool"`
-	Input          map[string]any `json:"input,omitempty"`
-	Status         string         `json:"status"`
-	ExitCode       *int           `json:"exit_code,omitempty"`
-	HasRawOutput   bool           `json:"-"`
-	RawOutput      any            `json:"-"`
-	RetainedOutput any            `json:"retained_output,omitempty"`
+	TextOffset     int             `json:"text_offset"`
+	Tool           string          `json:"tool"`
+	Input          map[string]any  `json:"input,omitempty"`
+	Status         string          `json:"status"`
+	ExitCode       *int            `json:"exit_code,omitempty"`
+	HasRawOutput   bool            `json:"-"`
+	RawOutput      any             `json:"-"`
+	RetainedOutput any             `json:"retained_output,omitempty"`
+	CallID         string          `json:"call_id,omitempty"`
+	Replay         *ToolStepReplay `json:"replay,omitempty"`
 }
 
+type ToolStepReplay = core.ToolStepReplay
+
 type ToolCall struct {
+	ID       string
+	Replay   *ToolStepReplay
 	Name     string
 	Input    map[string]any
 	Output   any

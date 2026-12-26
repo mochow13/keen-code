@@ -836,7 +836,7 @@ func TestToOpenAIResponseInput_RendersTurnMemoryForAssistant(t *testing.T) {
 				ToolActivity: []core.HistoricalToolActivity{{Tool: "bash", Input: map[string]any{"command": "go test ./..."}, Status: "success", ExitCode: &exitCode}},
 			},
 		},
-	})
+	}, "")
 
 	body, err := json.Marshal(input)
 	if err != nil {

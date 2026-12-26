@@ -2,6 +2,7 @@ package llm
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -38,11 +39,26 @@ type toolExecution struct {
 	Activity  core.HistoricalToolActivity
 }
 
-func executeTool(ctx context.Context, registry *tools.Registry, name string, input map[string]any, eventCh chan<- core.StreamEvent) toolExecution {
+func toolStepReplay(source string, callIDs []string, message any) *core.ToolStepReplay {
+	raw, err := json.Marshal(message)
+	if err != nil {
+		return nil
+	}
+	return &core.ToolStepReplay{Source: source, CallIDs: callIDs, Message: raw}
+}
+
+func replayForCall(replay *core.ToolStepReplay, index int) *core.ToolStepReplay {
+	if index == 0 {
+		return replay
+	}
+	return nil
+}
+
+func executeTool(ctx context.Context, registry *tools.Registry, name, callID string, replay *core.ToolStepReplay, input map[string]any, eventCh chan<- core.StreamEvent) toolExecution {
 	start := time.Now()
 	rawOutput, llmOutput, err, started := executeValidatedTool(ctx, registry, name, input, eventCh)
 	duration := time.Since(start)
-	toolCall := &core.ToolCall{Name: name, Input: input, Output: rawOutput, Duration: duration}
+	toolCall := &core.ToolCall{ID: callID, Replay: replay, Name: name, Input: input, Output: rawOutput, Duration: duration}
 	if err != nil {
 		toolCall.Error = err.Error()
 		slog.Debug("Tool response", "tool", name, "error", err.Error(), "duration", duration)

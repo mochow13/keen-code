@@ -88,7 +88,7 @@ func toGenkitRole(role core.Role) ai.Role {
 	}
 }
 
-func toGenkitMessages(messages []core.Message) []*ai.Message {
+func toGenkitMessages(messages []core.Message, replaySource string) []*ai.Message {
 	var aiMessages []*ai.Message
 	for messageIndex, m := range messages {
 		if m.Role != core.RoleAssistant {
@@ -99,7 +99,23 @@ func toGenkitMessages(messages []core.Message) []*ai.Message {
 			continue
 		}
 
-		for _, step := range history.MessageSteps(messageIndex, m) {
+		for _, step := range history.MessageSteps(messageIndex, m, replaySource) {
+			if step.Replay != nil {
+				var message ai.Message
+				if err := json.Unmarshal(step.Replay.Message, &message); err == nil {
+					aiMessages = append(aiMessages, &message)
+					responses := make([]*ai.Part, 0, len(step.Activities))
+					for _, invocation := range step.Activities {
+						responses = append(responses, ai.NewToolResponsePart(&ai.ToolResponse{
+							Name:   invocation.Activity.Tool,
+							Ref:    invocation.ID,
+							Output: history.ReplayOutput(invocation.Activity),
+						}))
+					}
+					aiMessages = append(aiMessages, &ai.Message{Role: ai.RoleTool, Content: responses})
+					continue
+				}
+			}
 			parts := make([]*ai.Part, 0, len(step.Activities)+1)
 			if step.Text != "" {
 				parts = append(parts, ai.NewTextPart(step.Text))
@@ -260,7 +276,7 @@ func (c *GenkitClient) StreamChat(
 		streamOpts := streamOptions(opts)
 		oneShot := streamOpts.OneShot
 		compactionHistory := slices.Clone(messages)
-		aiMessages := toGenkitMessages(compactionHistory)
+		aiMessages := toGenkitMessages(compactionHistory, c.replaySource())
 		var injectedPending []*ai.Message
 		if !oneShot {
 			aiMessages, injectedPending = c.injectPendingState(aiMessages)
@@ -288,7 +304,7 @@ func (c *GenkitClient) StreamChat(
 				return
 			}
 			if message := steering.receive(); message != "" {
-				aiMessages = append(aiMessages, toGenkitMessages([]core.Message{{Role: core.RoleUser, Content: message}})...)
+				aiMessages = append(aiMessages, toGenkitMessages([]core.Message{{Role: core.RoleUser, Content: message}}, "")...)
 				if !steering.apply(ctx, eventCh, &compactionHistory) {
 					return
 				}
@@ -358,7 +374,12 @@ func (c *GenkitClient) StreamChat(
 			} else if streamOpts.DisableWriteToolCalls {
 				execRegistry = denyWriteToolRegistry(toolRegistry)
 			}
-			toolResponseParts, activities := c.executeTools(ctx, toolRequests, execRegistry, eventCh)
+			callIDs := make([]string, len(toolRequests))
+			for i, part := range toolRequests {
+				callIDs[i] = part.ToolRequest.Ref
+			}
+			replay := toolStepReplay(c.replaySource(), callIDs, modelResponse.Message)
+			toolResponseParts, activities := c.executeTools(ctx, toolRequests, replay, execRegistry, eventCh)
 			if len(toolResponseParts) > 0 {
 				toolMsg := &ai.Message{
 					Role:    ai.RoleTool,
@@ -436,7 +457,7 @@ func (c *GenkitClient) compactHistory(
 	}
 
 	*compactionHistory = replacement
-	*aiMessages = toGenkitMessages(replacement)
+	*aiMessages = toGenkitMessages(replacement, c.replaySource())
 	*injectedPending = nil
 	*turnStartLen = len(*aiMessages)
 	c.pendingState = nil
@@ -452,6 +473,10 @@ func genkitAssistantText(response *ai.Message) string {
 		}
 	}
 	return text.String()
+}
+
+func (c *GenkitClient) replaySource() string {
+	return "genkit:" + string(c.provider) + "/" + c.model
 }
 
 func (c *GenkitClient) Reset() {
@@ -528,13 +553,14 @@ func (c *GenkitClient) exitIncomplete(
 func (c *GenkitClient) executeTools(
 	ctx context.Context,
 	toolRequests []*ai.Part,
+	replay *core.ToolStepReplay,
 	registry *tools.Registry,
 	eventCh chan<- core.StreamEvent,
 ) ([]*ai.Part, []core.HistoricalToolActivity) {
 	toolResponseParts := make([]*ai.Part, 0, len(toolRequests))
 	activities := make([]core.HistoricalToolActivity, 0, len(toolRequests))
 
-	for _, part := range toolRequests {
+	for i, part := range toolRequests {
 		if part == nil || part.ToolRequest == nil {
 			continue
 		}
@@ -548,7 +574,7 @@ func (c *GenkitClient) executeTools(
 			}
 		}
 		slog.Debug("Tool request", "tool", req.Name, "input", input)
-		execution := executeTool(ctx, registry, req.Name, input, eventCh)
+		execution := executeTool(ctx, registry, req.Name, req.Ref, replayForCall(replay, i), input, eventCh)
 		output := execution.LLMOutput
 		if execution.Err != nil {
 			output = map[string]any{"error": execution.Err.Error()}
