@@ -79,7 +79,7 @@ func (t *CallMCPTool) InputSchema() map[string]any {
 			},
 			"checkCache": map[string]any{
 				"type":        "boolean",
-				"description": "Set true when the same call was made recently and the result is not expected to have changed; reuses the cached result. Set false or omit to call the server and refresh the cache",
+				"description": "Reuse a cached result for an identical recent call whose result should not have changed",
 			},
 		},
 		"required":             []string{"server", "tool"},

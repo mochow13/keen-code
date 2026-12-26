@@ -35,7 +35,7 @@ func (t *ReadFileTool) Name() string {
 }
 
 func (t *ReadFileTool) Description() string {
-	return `Read a UTF-8 text file after filesystem policy + user permission checks.
+	return `Read a UTF-8 text file.
 
 Use this through the tool API whenever you say you will read, inspect, open, view, or check a file. Do not merely describe reading a file in assistant text.
 
@@ -58,11 +58,11 @@ func (t *ReadFileTool) InputSchema() map[string]any {
 			},
 			"offset": map[string]any{
 				"type":        "integer",
-				"description": "Optional 1-based line number to start reading from (defaults to 1)",
+				"description": "Optional 1-based line number to start from (defaults to 1)",
 			},
 			"limit": map[string]any{
 				"type":        "integer",
-				"description": "Optional maximum number of lines to return (defaults to 1000; output is also capped at 32 KB)",
+				"description": "Optional maximum number of lines to return (defaults to 1000)",
 			},
 		},
 		"required":             []string{"path"},

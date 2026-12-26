@@ -46,15 +46,14 @@ func (t *GrepTool) Name() string {
 }
 
 func (t *GrepTool) Description() string {
-	return `Search file contents recursively for a regex after filesystem policy + user permission checks.
+	return `Search file contents recursively for a regex.
 
 Use this through the tool API whenever you say you will search, grep, look for references, find definitions, inspect usages, or check where something appears. Do not merely describe searching in assistant text.
 
 - This is the way to find specific content, including inside one large file, log, or data file: set path to that file, then read_file only the matching range with offset and limit.
 - Narrow with path and include. Use output_mode=file when you only need candidate files. Results are capped at 1000 matches.
 - Escape regex metacharacters for literal searches. Batch related searches in parallel. Do not grep repeatedly to exhaust every match unless asked.
-- Content matches include line_number and line_hash; together they form a LINE:HASH edit_file anchor.
-- Responses may include common_prefix: prepend it to every file path. Content matches may be grouped by relative file path.`
+- Matches are grouped under each file as "N:HASH|line", the same LINE:HASH anchors read_file gives, usable directly in edit_file. When a "Paths under <dir>" line leads the result, file paths are relative to that directory.`
 }
 
 func (t *GrepTool) InputSchema() map[string]any {
@@ -63,20 +62,20 @@ func (t *GrepTool) InputSchema() map[string]any {
 		"properties": map[string]any{
 			"pattern": map[string]any{
 				"type":        "string",
-				"description": "Regular expression pattern (Go/RE2 syntax) to search for in file contents. Escape special characters with \\ when searching for literal text (e.g., 'fmt\\.Println').",
+				"description": "Regular expression (Go RE2 syntax), e.g. 'fmt\\.Println'",
 			},
 			"path": map[string]any{
 				"type":        "string",
-				"description": "Optional base directory for the search (defaults to working directory). Narrow this to a specific directory when possible.",
+				"description": "Optional file or directory to search (defaults to the working directory)",
 			},
 			"include": map[string]any{
 				"type":        "string",
-				"description": "Optional glob pattern to filter which files to search (e.g., '*.go', '**/*.md'). Use this to limit search to specific file types.",
+				"description": "Optional glob filter for file paths, e.g. '*.go' or '**/*.md'",
 			},
 			"output_mode": map[string]any{
 				"type":        "string",
 				"enum":        []string{"file", "content"},
-				"description": "Output mode: 'file' returns matching file paths only (good for discovery), 'content' returns matching lines with file and line number (defaults to 'content').",
+				"description": "'content' (default) returns matching lines; 'file' returns only matching file paths",
 			},
 		},
 		"required":             []string{"pattern"},

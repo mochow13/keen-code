@@ -49,9 +49,9 @@ isDangerous (always prompts the user):
 
 - Commands time out after 300 seconds. Quote paths that may contain spaces.
 - Prefer single commands. Run independent commands as parallel tool calls instead of chaining with &&.
-- Output over 32 KB per stream is truncated to its first 4 KB and last 24 KB, and the full stream is saved to stdout_file or stderr_file. Stderr is returned only on a non-zero exit.
+- Output over 32 KB per stream keeps its first 4 KB and last 24 KB; the omitted-output marker gives the path of the saved full stream. Stderr is returned only on a non-zero exit.
 - Keep output small: filter with grep, head, tail, or quieter flags instead of dumping large output.
-- If truncated is true, do not rerun the same broad command. Narrow it, or grep the saved file.`
+- If output was truncated, do not rerun the same broad command. Narrow it, or grep the saved file.`
 }
 
 func (t *BashTool) InputSchema() map[string]any {
@@ -60,11 +60,11 @@ func (t *BashTool) InputSchema() map[string]any {
 		"properties": map[string]any{
 			"command": map[string]any{
 				"type":        "string",
-				"description": "The bash command to execute. Quote paths with spaces. Prefer simple single commands over long chains.",
+				"description": "The bash command to execute",
 			},
 			"isDangerous": map[string]any{
 				"type":        "boolean",
-				"description": "Whether the command requires user permission for destructive, irreversible, or secret-exposing actions.",
+				"description": "True for destructive, irreversible, or secret-exposing commands; see the description",
 			},
 			"summary": map[string]any{
 				"type":        "string",
@@ -232,8 +232,6 @@ func summarizeCommandOutput(stream string, data []byte) (commandOutputSummary, e
 	}, nil
 }
 
-// previewHead returns the length of the longest prefix within limit that ends on
-// a line boundary, or on a rune boundary when the first line is longer than limit.
 func previewHead(data []byte, limit int) int {
 	if len(data) <= limit {
 		return len(data)
@@ -248,8 +246,6 @@ func previewHead(data []byte, limit int) int {
 	return n
 }
 
-// previewTail returns the length of the longest suffix within limit that starts
-// on a line boundary, or on a rune boundary when the last line is longer than limit.
 func previewTail(data []byte, limit int) int {
 	if len(data) <= limit {
 		return len(data)

@@ -26,8 +26,7 @@ type AppState struct {
 	skills          skills.Discovery
 	skillsConfig    skills.Config
 	subagents       subagents.Discovery
-	// memorySnapshot is loaded once per conversation; nil means not loaded yet.
-	memorySnapshot *string
+	memorySnapshot  *string
 }
 
 func New(client llm.LLMClient, workingDir string) *AppState {
@@ -72,10 +71,8 @@ func (s *AppState) ClearMessages() {
 	s.memorySnapshot = nil
 }
 
-// memoryContent holds memory fixed until the conversation is cleared, replaced,
-// or compacted: re-reading after each memory_write would change the system
-// prompt and invalidate the cached prefix for the whole history. The model
-// still sees its own writes through retained memory_write inputs.
+// Re-reading memory after a memory_write would change the system prompt and
+// invalidate the cached history; the model still sees its write in history.
 func (s *AppState) memoryContent() string {
 	if s.memorySnapshot == nil {
 		content := memory.Load(s.workingDir)

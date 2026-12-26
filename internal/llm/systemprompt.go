@@ -100,8 +100,6 @@ func Build(workingDir, skillsCatalog, subagentsCatalog string) string {
 	return BuildWithMemory(workingDir, skillsCatalog, subagentsCatalog, memory.Load(workingDir))
 }
 
-// BuildWithMemory takes memory content from the caller, which can hold it fixed
-// for a session so memory_write does not change the prompt-cache prefix mid-session.
 func BuildWithMemory(workingDir, skillsCatalog, subagentsCatalog, memoryContent string) string {
 	var sb strings.Builder
 	sb.WriteString(sharedPrompt)

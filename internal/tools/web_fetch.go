@@ -59,7 +59,7 @@ func (t *WebFetchTool) InputSchema() map[string]any {
 			},
 			"checkCache": map[string]any{
 				"type":        "boolean",
-				"description": "Set true when the same URL was fetched recently and the result is not expected to have changed; reuses the cached result. Set false or omit to fetch and refresh the cache",
+				"description": "Reuse a cached result for a URL fetched recently whose content should not have changed",
 			},
 		},
 		"required":             []string{"url"},

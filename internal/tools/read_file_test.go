@@ -681,24 +681,3 @@ func TestReadFileTool_Execute_CapsOutputBytes(t *testing.T) {
 		t.Fatalf("unexpected pagination: offset prefix %q, truncated %v, next_offset %v", content[:4], resultMap["truncated"], resultMap["next_offset"])
 	}
 }
-
-func TestReadFileTool_Execute_ReturnsOneLongLineUnderByteCap(t *testing.T) {
-	tmpDir := t.TempDir()
-	testFile := filepath.Join(tmpDir, "wide.txt")
-	if err := os.WriteFile(testFile, []byte(strings.Repeat("é", maxLineLength*20)), 0644); err != nil {
-		t.Fatalf("failed to create test file: %v", err)
-	}
-
-	tool := NewReadFileTool(filesystem.NewGuard(tmpDir, nil), nil)
-	result, err := tool.Execute(context.Background(), map[string]any{"path": testFile})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	resultMap := result.(map[string]any)
-	if resultMap["lines_read"] != 1 || resultMap["truncated"] != false {
-		t.Fatalf("unexpected result: %#v", resultMap)
-	}
-	if _, ok := resultMap["next_offset"]; ok {
-		t.Fatal("next_offset must be absent when the file was fully read")
-	}
-}

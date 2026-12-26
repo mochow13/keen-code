@@ -29,14 +29,13 @@ func (t *GlobTool) Name() string {
 }
 
 func (t *GlobTool) Description() string {
-	return `Find files matching a glob pattern after filesystem policy + user permission checks.
+	return `Find files matching a glob pattern.
 
 Use this through the tool API whenever you say you will find, list, locate, discover, inspect paths, or check which files exist. Do not merely describe file discovery in assistant text.
 
 - Use it first when you do not know the exact path. Try several likely patterns in parallel, from specific roots.
 - Results are capped at 1000 files; narrow the pattern or path if you hit the cap.
-- Examples: '*.go', '**/*.md', 'src/**/*_test.go', 'cmd/*/main.go'.
-- Responses may include common_prefix: prepend it to every entry in files.`
+- When a "Paths under <dir>" line leads the result, the listed paths are relative to that directory.`
 }
 
 func (t *GlobTool) InputSchema() map[string]any {
@@ -45,11 +44,11 @@ func (t *GlobTool) InputSchema() map[string]any {
 		"properties": map[string]any{
 			"pattern": map[string]any{
 				"type":        "string",
-				"description": "Glob pattern to match files (e.g., '*.go', '**/*.md', 'src/**/*_test.go'). Use '**/' for recursive matching. Prefer specific patterns over broad ones like '**/*'.",
+				"description": "Glob pattern, e.g. '*.go', '**/*.md', 'src/**/*_test.go'; '**/' matches recursively",
 			},
 			"path": map[string]any{
 				"type":        "string",
-				"description": "Optional base directory for the search (defaults to working directory). Use this to narrow the search scope.",
+				"description": "Optional base directory (defaults to the working directory)",
 			},
 		},
 		"required":             []string{"pattern"},
