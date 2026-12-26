@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Replace hash-anchored edits with exact text replacement: `edit_file` takes `edits: [{old_text, new_text}]`, and `read_file`/`grep` show plain `N|` line numbers without hashes.
+- Replay recorded tool steps verbatim in full tool history to preserve prompt caching when the provider and model match.
 - Reduce per-request token usage with plain-text tool results, more targeted reads, and smaller prompts.
 - Refresh the OpenCode Go and Moonshot model registries.
 
