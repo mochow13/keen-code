@@ -255,3 +255,8 @@ should not quietly burn it.
   tool use runs only at 20 servers. Default pilot: 90 context/edit task-runs;
   MCP pilot: 36 task-runs. These corrections supersede conflicting initial
   protocol descriptions; no model results existed when they were made.
+
+- 2026-12-26: Strengthened hidden grading for coupon expiry boundaries and
+  fixed-discount totals, case-insensitive SKU search and name-versus-tag
+  ranking, and repeated returns without extra restocking or history changes.
+  Task prompts and the fixture are unchanged.
