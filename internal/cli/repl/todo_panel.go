@@ -85,9 +85,6 @@ func (m *replModel) toggleTodoPanel() {
 
 func (m *replModel) turnLoadingText() string {
 	if active, ok := m.todos().Active(); ok {
-		if active.ActiveForm != "" {
-			return active.ActiveForm + "…"
-		}
 		return active.Content + "…"
 	}
 	return nextLoadingText()

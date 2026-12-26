@@ -15,7 +15,7 @@ func todoInput(items ...map[string]any) map[string]any {
 }
 
 func todo(content, status string) map[string]any {
-	return map[string]any{"content": content, "activeForm": content + "ing", "status": status}
+	return map[string]any{"content": content, "status": status}
 }
 
 func TestTodoWriteValidInput(t *testing.T) {
@@ -28,7 +28,7 @@ func TestTodoWriteValidInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(todos) != 3 || todos[0].Content != "Explore" || todos[1].Status != TodoInProgress || todos[1].ActiveForm != "Implementing" {
+	if len(todos) != 3 || todos[0].Content != "Explore" || todos[1].Status != TodoInProgress {
 		t.Fatalf("unexpected todos: %#v", todos)
 	}
 	out, err := tool.Execute(context.Background(), input)
@@ -37,13 +37,6 @@ func TestTodoWriteValidInput(t *testing.T) {
 	}
 	if text, _ := out.(string); !strings.Contains(text, "1/3 completed") {
 		t.Fatalf("unexpected output: %v", out)
-	}
-}
-
-func TestTodoWriteActiveFormIsOptional(t *testing.T) {
-	todos, err := ParseTodoWriteInput(todoInput(map[string]any{"content": "Run tests", "status": "in_progress"}))
-	if err != nil || todos[0].ActiveForm != "" {
-		t.Fatalf("todos = %#v, err = %v", todos, err)
 	}
 }
 

@@ -17,9 +17,8 @@ const (
 )
 
 type TodoItem struct {
-	Content    string     `json:"content"`
-	ActiveForm string     `json:"activeForm,omitempty"`
-	Status     TodoStatus `json:"status"`
+	Content string     `json:"content"`
+	Status  TodoStatus `json:"status"`
 }
 
 type TodoList []TodoItem
@@ -134,9 +133,6 @@ func ParseTodoWriteInput(input any) (TodoList, error) {
 		if content == "" {
 			return nil, fmt.Errorf("invalid input: todos[%d].content must be a non-empty string", i)
 		}
-		// Older sessions and some models still send activeForm.
-		activeForm, _ := item["activeForm"].(string)
-		activeForm = strings.TrimSpace(activeForm)
 		status, _ := item["status"].(string)
 		switch TodoStatus(status) {
 		case TodoPending, TodoCompleted:
@@ -145,7 +141,7 @@ func ParseTodoWriteInput(input any) (TodoList, error) {
 		default:
 			return nil, fmt.Errorf("invalid input: todos[%d].status must be one of pending, in_progress, completed", i)
 		}
-		todos[i] = TodoItem{Content: content, ActiveForm: activeForm, Status: TodoStatus(status)}
+		todos[i] = TodoItem{Content: content, Status: TodoStatus(status)}
 	}
 	if inProgress > 1 {
 		return nil, fmt.Errorf("invalid input: only one task may be in_progress at a time, got %d", inProgress)

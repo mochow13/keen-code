@@ -316,7 +316,6 @@ Replaces the agent's task list for multi-step work. Each call sends the complete
 **Parameters:**
 - `todos` (array, required, at most 30): items with
   - `content` (string): imperative description, e.g. "Run the tests"
-  - `activeForm` (string, accepted but not in the schema): spinner text while in progress; the spinner shows `content` when it is absent
   - `status` (string): `pending`, `in_progress`, or `completed`; at most one item may be `in_progress`
 
 ## web_fetch
