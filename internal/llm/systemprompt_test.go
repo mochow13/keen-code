@@ -167,8 +167,8 @@ func TestStripModeSuffix_RemovesAppendedSuffix(t *testing.T) {
 func TestBuild_IncludesToolFollowThroughInstructions(t *testing.T) {
 	result := Build(t.TempDir(), "", "")
 	for _, expected := range []string{
-		"Do not narrate tool use",
-		"call the tool before reporting",
+		"Tool use is an action, not narration",
+		"make that tool call; never claim results you did not get from a tool",
 		"Batch independent tool calls in parallel where possible",
 		"Earlier-turn records can be incomplete",
 		"Treat only explicit fields as evidence",

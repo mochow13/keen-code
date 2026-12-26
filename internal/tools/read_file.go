@@ -37,8 +37,6 @@ func (t *ReadFileTool) Name() string {
 func (t *ReadFileTool) Description() string {
 	return `Read a UTF-8 text file.
 
-Use this through the tool API whenever you say you will read, inspect, open, view, or check a file. Do not merely describe reading a file in assistant text.
-
 Each call returns at most 1000 lines or 32 KB, whichever comes first.
 
 - Retrieve surgically. For large files, logs, and data files, grep for the lines you need, then read only that range with offset and limit. Do not read a whole large file to skim or summarize it.

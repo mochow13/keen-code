@@ -157,3 +157,38 @@ func TestForLLM_UnexpectedShapesPassThrough(t *testing.T) {
 		}
 	}
 }
+
+func TestForLLM_TruncatedResultsSayHowToNarrow(t *testing.T) {
+	glob := ForLLM(tools.GlobToolName, map[string]any{"files": []string{"a.go", "b.go"}, "truncated": true})
+	if glob != "a.go\nb.go\n\n[Showing the first 2 files. Narrow the pattern or path to see the rest.]" {
+		t.Fatalf("glob = %q", glob)
+	}
+
+	var matches []map[string]any
+	for i := 1; i <= 100; i++ {
+		matches = append(matches, map[string]any{"file": "a.go", "line_number": i, "line": strings.Repeat("x", maxMatchLineLength), "line_hash": "abc"})
+	}
+	grep := ForLLM(tools.GrepToolName, map[string]any{"matches": matches}).(string)
+	body, note, ok := strings.Cut(grep, "\n\n[Showing the first ")
+	if !ok || len(body) > maxMatchTextBytes || !strings.HasSuffix(note, " matches. Narrow pattern, path, or include to see the rest.]") {
+		t.Fatalf("grep over the byte budget must stop with a note, got %d bytes ending %q", len(grep), grep[len(grep)-100:])
+	}
+}
+
+func TestForLLM_FetchedResultsArePlainText(t *testing.T) {
+	tests := []struct {
+		tool   string
+		output map[string]any
+		want   string
+	}{
+		{tools.WebFetchToolName, map[string]any{"status_code": 200, "content": `# Title "quoted"`}, `# Title "quoted"`},
+		{tools.WebFetchToolName, map[string]any{"status_code": 404, "content": "Not Found"}, "HTTP status 404\n\nNot Found"},
+		{tools.CallMCPToolName, map[string]any{"content": "result", "cached_at": "2026-12-26T10:00:00Z"}, "result\n\n[Cached result from 2026-12-26T10:00:00Z.]"},
+		{tools.CallMCPToolName, map[string]any{"content": ""}, "(empty result)"},
+	}
+	for _, tt := range tests {
+		if got := ForLLM(tt.tool, tt.output); got != tt.want {
+			t.Fatalf("%s: ForLLM() = %#v, want %q", tt.tool, got, tt.want)
+		}
+	}
+}

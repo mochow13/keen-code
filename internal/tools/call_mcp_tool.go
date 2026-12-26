@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	maxInlineMCPResultSize       = 64 * 1024
+	maxInlineMCPResultSize       = 32 * 1024
 	maxMemoryCachedMCPResultSize = 16 * 1024
 	mcpResultPreviewHeadSize     = 4 * 1024
 	mcpResultPreviewTailSize     = 2 * 1024
@@ -49,8 +49,6 @@ func (t *CallMCPTool) Name() string {
 func (t *CallMCPTool) Description() string {
 	return `Call a tool on a connected MCP (Model Context Protocol) server.
 
-Use this through the tool API whenever you say you will call, query, use, or check an MCP server or MCP tool. Do not merely describe MCP tool usage in assistant text.
-
 Before calling, read the server's skill file to find its tools, then the tool's schema file for its arguments:
 - Skill file:  ~/.keen/skills/mcp:<server>/SKILL.md
 - Schema file: ~/.keen/skills/mcp:<server>/schemas/<tool>.json
@@ -58,7 +56,7 @@ Before calling, read the server's skill file to find its tools, then the tool's 
 - server is the bare configured name, for example "context7": not "mcp:context7" and not "mcp:context7/resolve-library-id".
 - tool is the exact name from the skill's "Available tools" table, for example "resolve-library-id". Do not guess or transform names (such as "-" to "_"). On "tool not found", re-read the skill file.
 - Arguments must match the tool's input schema exactly.
-- A very large result is saved to a file, and the response includes truncated: true, artifact_path, and a preview in content. Inspect artifact_path with grep, or read_file with offset and limit.`
+- A result over 32 KB is cut to a preview whose omitted-output marker gives the path of the saved full result. Inspect that file with grep, or read_file with offset and limit.`
 }
 
 func (t *CallMCPTool) InputSchema() map[string]any {
@@ -195,7 +193,7 @@ func (t *CallMCPTool) Execute(ctx context.Context, input any) (any, error) {
 	}
 
 	return map[string]any{
-		"content":       buildMCPPreview([]byte(content)),
+		"content":       buildMCPPreview([]byte(content), path),
 		"truncated":     true,
 		"artifact_path": path,
 	}, nil
@@ -312,7 +310,7 @@ func (t *CallMCPTool) lookupCache(key string) (map[string]any, bool) {
 		"cached_at": info.ModTime().UTC().Format(time.RFC3339),
 	}
 	if len(data) > maxInlineMCPResultSize {
-		output["content"] = buildMCPPreview(data)
+		output["content"] = buildMCPPreview(data, path)
 		output["truncated"] = true
 		output["artifact_path"] = path
 	}
@@ -337,16 +335,17 @@ func (t *CallMCPTool) storeCache(key, content string) (string, error) {
 	return path, nil
 }
 
-func buildMCPPreview(data []byte) string {
+func buildMCPPreview(data []byte, path string) string {
 	headSize := min(mcpResultPreviewHeadSize, len(data))
 	tailSize := min(mcpResultPreviewTailSize, len(data)-headSize)
 	tailStart := len(data) - tailSize
 	omitted := len(data) - headSize - tailSize
 
 	return fmt.Sprintf(
-		"%s\n\n... (%d bytes omitted; full result saved to artifact_path) ...\n\n%s",
+		"%s\n\n... (%d bytes omitted; full result saved to %s) ...\n\n%s",
 		string(data[:headSize]),
 		omitted,
+		path,
 		string(data[tailStart:]),
 	)
 }

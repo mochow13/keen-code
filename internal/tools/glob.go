@@ -10,7 +10,7 @@ import (
 	"github.com/mochow13/keen-code/internal/filesystem"
 )
 
-const maxFileLimit = 1000
+const maxFileLimit = 200
 
 type GlobTool struct {
 	guard               *filesystem.Guard
@@ -31,10 +31,8 @@ func (t *GlobTool) Name() string {
 func (t *GlobTool) Description() string {
 	return `Find files matching a glob pattern.
 
-Use this through the tool API whenever you say you will find, list, locate, discover, inspect paths, or check which files exist. Do not merely describe file discovery in assistant text.
-
 - Use it first when you do not know the exact path. Try several likely patterns in parallel, from specific roots.
-- Results are capped at 1000 files; narrow the pattern or path if you hit the cap.
+- Results stop at 200 files.
 - When a "Paths under <dir>" line leads the result, the listed paths are relative to that directory.`
 }
 
@@ -113,18 +111,21 @@ func (t *GlobTool) Execute(ctx context.Context, input any) (any, error) {
 		}
 	}
 
-	files, err := t.searchFiles(resolvedBasePath, pattern)
+	files, truncated, err := t.searchFiles(resolvedBasePath, pattern)
 	if err != nil {
 		return nil, err
 	}
 
-	return map[string]any{
-		"files": files,
-	}, nil
+	output := map[string]any{"files": files}
+	if truncated {
+		output["truncated"] = true
+	}
+	return output, nil
 }
 
-func (t *GlobTool) searchFiles(basePath, pattern string) ([]string, error) {
+func (t *GlobTool) searchFiles(basePath, pattern string) ([]string, bool, error) {
 	var matches []string
+	truncated := false
 	seen := make(map[string]bool)
 
 	err := filepath.WalkDir(basePath, func(path string, d fs.DirEntry, err error) error {
@@ -155,7 +156,8 @@ func (t *GlobTool) searchFiles(basePath, pattern string) ([]string, error) {
 
 		if matched {
 			if len(matches) >= maxFileLimit {
-				return fmt.Errorf("search too broad: found more than %d files matching pattern %q", maxFileLimit, pattern)
+				truncated = true
+				return fs.SkipAll
 			}
 			normalizedPath := filepath.Clean(path)
 			if !seen[normalizedPath] {
@@ -168,8 +170,8 @@ func (t *GlobTool) searchFiles(basePath, pattern string) ([]string, error) {
 	})
 
 	if err != nil {
-		return nil, fmt.Errorf("search failed: %w", err)
+		return nil, false, fmt.Errorf("search failed: %w", err)
 	}
 
-	return matches, nil
+	return matches, truncated, nil
 }

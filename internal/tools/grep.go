@@ -13,7 +13,7 @@ import (
 	"github.com/mochow13/keen-code/internal/filesystem"
 )
 
-const maxMatchLimit = 1000
+const maxMatchLimit = 100
 
 type searchConfig struct {
 	pattern     string
@@ -24,9 +24,10 @@ type searchConfig struct {
 }
 
 type searchResult struct {
-	files   []string
-	matches []map[string]any
-	count   int
+	files     []string
+	matches   []map[string]any
+	count     int
+	truncated bool
 }
 
 type GrepTool struct {
@@ -48,10 +49,8 @@ func (t *GrepTool) Name() string {
 func (t *GrepTool) Description() string {
 	return `Search file contents recursively for a regex.
 
-Use this through the tool API whenever you say you will search, grep, look for references, find definitions, inspect usages, or check where something appears. Do not merely describe searching in assistant text.
-
 - This is the way to find specific content, including inside one large file, log, or data file: set path to that file, then read_file only the matching range with offset and limit.
-- Narrow with path and include. Use output_mode=file when you only need candidate files. Results are capped at 1000 matches.
+- Narrow with path and include. Use output_mode=file when you only need candidate files. Results stop at 100 matches.
 - Escape regex metacharacters for literal searches. Batch related searches in parallel. Do not grep repeatedly to exhaust every match unless asked.
 - Matches are grouped under each file as "N:HASH|line", the same LINE:HASH anchors read_file gives, usable directly in edit_file. When a "Paths under <dir>" line leads the result, file paths are relative to that directory.`
 }
@@ -336,7 +335,8 @@ func (s *fileSearcher) addMatches(path string, matches []map[string]any) error {
 
 func (s *fileSearcher) addFileMatch(path string) error {
 	if s.result.count >= s.matchLimit {
-		return fmt.Errorf("search too broad: found more than %d matches", s.matchLimit)
+		s.result.truncated = true
+		return fs.SkipAll
 	}
 	s.result.files = append(s.result.files, path)
 	s.result.count++
@@ -346,7 +346,8 @@ func (s *fileSearcher) addFileMatch(path string) error {
 func (s *fileSearcher) addContentMatches(matches []map[string]any) error {
 	for _, m := range matches {
 		if s.result.count >= s.matchLimit {
-			return fmt.Errorf("search too broad: found more than %d matches", s.matchLimit)
+			s.result.truncated = true
+			return fs.SkipAll
 		}
 		s.result.matches = append(s.result.matches, m)
 		s.result.count++
@@ -389,8 +390,12 @@ func (s *fileSearcher) scanContentForMatches(path string, content []byte) ([]map
 }
 
 func (t *GrepTool) formatResult(config *searchConfig, result *searchResult) any {
+	output := map[string]any{"matches": result.matches}
 	if config.outputMode == "file" {
-		return map[string]any{"files": result.files}
+		output = map[string]any{"files": result.files}
 	}
-	return map[string]any{"matches": result.matches}
+	if result.truncated {
+		output["truncated"] = true
+	}
+	return output
 }

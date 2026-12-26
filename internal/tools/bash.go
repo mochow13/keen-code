@@ -38,20 +38,13 @@ func (t *BashTool) Name() string {
 }
 
 func (t *BashTool) Description() string {
-	return `Execute a bash command in the working directory. Use this through the tool API whenever you say you will run, execute, test, build, install, or invoke a shell command. Do not merely describe command execution in assistant text.
+	return `Execute a bash command in the working directory, for tests, builds, git, dependencies, and other shell-native work. For files, prefer read_file, grep, glob, edit_file, and write_file; a short read-only command is fine for a summary they cannot give, such as a line count or a jq query.
 
-Use it for tests, builds, git, installing dependencies, and other shell-native work. For files, prefer read_file, grep, glob, edit_file, and write_file. A short read-only command is fine for a summary those tools cannot give, such as a line count or a jq or python query over a large data file.
+Set isDangerous=true (always prompts the user) for destructive, irreversible, or secret-exposing commands: deleting files or data, discarding history or changes (git reset --hard, force push), irreversible system or configuration changes, killing processes that could lose data, or printing environment variables, credentials, tokens, or keys. Leave it false for recoverable work: project edits, git add or commit, lint, tests, builds, running the project, installing dependencies. When unsure, set true.
 
-isDangerous (always prompts the user):
-- Set true for destructive, irreversible, or secret-exposing commands: permanently deleting files or data, discarding history or changes (git reset --hard, force push), irreversible system or configuration changes, killing processes that could lose data, or printing environment variables, credentials, tokens, or keys.
-- Leave false for recoverable work: project-local edits, git add or commit, lint, tests, builds, running the project, installing dependencies.
-- When unsure, set true.
-
-- Commands time out after 300 seconds. Quote paths that may contain spaces.
-- Prefer single commands. Run independent commands as parallel tool calls instead of chaining with &&.
-- Output over 32 KB per stream keeps its first 4 KB and last 24 KB; the omitted-output marker gives the path of the saved full stream. Stderr is returned only on a non-zero exit.
-- Keep output small: filter with grep, head, tail, or quieter flags instead of dumping large output.
-- If output was truncated, do not rerun the same broad command. Narrow it, or grep the saved file.`
+- Times out after 300 seconds. Quote paths with spaces. Run independent commands as parallel calls instead of chaining with &&.
+- Keep output small with grep, head, tail, or quieter flags. Output over 32 KB per stream keeps its first 4 KB and last 24 KB, and the omitted-output marker gives the saved full output's path. Stderr is returned only on a non-zero exit.
+- After truncation, narrow the command or grep the saved file instead of rerunning it.`
 }
 
 func (t *BashTool) InputSchema() map[string]any {

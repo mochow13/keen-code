@@ -43,10 +43,8 @@ func (t *WebFetchTool) Name() string {
 func (t *WebFetchTool) Description() string {
 	return `Fetch a URL and return its content as text: HTML is converted to Markdown, and other types (JSON, plain text, XML) are returned as-is.
 
-Use this through the tool API whenever you say you will fetch, open, read, check, or inspect a URL or public web content. Do not merely describe fetching web content in assistant text.
-
 - JavaScript-rendered pages return only the pre-JS skeleton. Auth-gated pages return a redirect or login page.
-- A very large result is saved to a file, and the response includes truncated: true, artifact_path, and a preview in content. Inspect artifact_path with grep, or read_file with offset and limit.`
+- A result over 16 KB is cut to a preview whose omitted-output marker gives the path of the saved full result. Inspect that file with grep, or read_file with offset and limit.`
 }
 
 func (t *WebFetchTool) InputSchema() map[string]any {
@@ -152,7 +150,7 @@ func (t *WebFetchTool) Execute(ctx context.Context, input any) (any, error) {
 		return nil, fmt.Errorf("failed to write web fetch result artifact: %w", err)
 	}
 
-	output["content"] = buildWebFetchPreview([]byte(content))
+	output["content"] = buildWebFetchPreview([]byte(content), path)
 	output["truncated"] = true
 	output["artifact_path"] = path
 	return output, nil
@@ -206,7 +204,7 @@ func (t *WebFetchTool) lookupCache(key string) (map[string]any, bool) {
 		"cached_at":   info.ModTime().UTC().Format(time.RFC3339),
 	}
 	if len(data) > maxInlineWebFetchSize {
-		output["content"] = buildWebFetchPreview(data)
+		output["content"] = buildWebFetchPreview(data, path)
 		output["truncated"] = true
 		output["artifact_path"] = path
 	}
@@ -231,16 +229,17 @@ func (t *WebFetchTool) storeCache(key, content string) (string, error) {
 	return path, nil
 }
 
-func buildWebFetchPreview(data []byte) string {
+func buildWebFetchPreview(data []byte, path string) string {
 	headSize := min(webFetchPreviewHeadSize, len(data))
 	tailSize := min(webFetchPreviewTailSize, len(data)-headSize)
 	tailStart := len(data) - tailSize
 	omitted := len(data) - headSize - tailSize
 
 	return fmt.Sprintf(
-		"%s\n\n... (%d bytes omitted; full result saved to artifact_path) ...\n\n%s",
+		"%s\n\n... (%d bytes omitted; full result saved to %s) ...\n\n%s",
 		string(data[:headSize]),
 		omitted,
+		path,
 		string(data[tailStart:]),
 	)
 }

@@ -40,6 +40,13 @@ func TestTodoWriteValidInput(t *testing.T) {
 	}
 }
 
+func TestTodoWriteActiveFormIsOptional(t *testing.T) {
+	todos, err := ParseTodoWriteInput(todoInput(map[string]any{"content": "Run tests", "status": "in_progress"}))
+	if err != nil || todos[0].ActiveForm != "" {
+		t.Fatalf("todos = %#v, err = %v", todos, err)
+	}
+}
+
 func TestTodoWriteEmptyListClears(t *testing.T) {
 	out, err := NewTodoWriteTool().Execute(context.Background(), todoInput())
 	if err != nil || out != "Task list cleared." {
@@ -61,7 +68,6 @@ func TestTodoWriteInvalidInput(t *testing.T) {
 		"todos not array": {input: map[string]any{"todos": "x"}, want: "must be an array"},
 		"item not object": {input: map[string]any{"todos": []any{"x"}}, want: "todos[0] must be an object"},
 		"empty content":   {input: todoInput(todo("  ", "pending")), want: "content must be a non-empty"},
-		"missing active":  {input: todoInput(map[string]any{"content": "A", "status": "pending"}), want: "activeForm must be a non-empty"},
 		"bad status":      {input: todoInput(todo("A", "done")), want: "status must be one of"},
 		"two in progress": {input: todoInput(todo("A", "in_progress"), todo("B", "in_progress")), want: "only one task may be in_progress"},
 		"too many":        {input: todoInput(tooMany...), want: "at most 30"},

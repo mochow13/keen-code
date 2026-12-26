@@ -31,8 +31,6 @@ func (t *WriteFileTool) Name() string {
 func (t *WriteFileTool) Description() string {
 	return `Write content to a file, creating parent directories if needed. An existing file is fully overwritten.
 
-Use this through the tool API whenever you say you will create, write, replace, or overwrite a file. Do not merely describe file writing in assistant text.
-
 Use it to create files or replace their whole content. For targeted changes to an existing file, use edit_file.`
 }
 

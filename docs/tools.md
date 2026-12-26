@@ -205,7 +205,7 @@ type GlobTool struct {
 - `path` (string, optional): Base directory (defaults to working directory)
 
 **Limits:**
-- Maximum 1000 files returned
+- Stops at 200 files and sets `truncated: true`; the model is told to narrow the pattern or path
 
 **Returns:**
 ```json
@@ -232,7 +232,8 @@ type GrepTool struct {
 - `output_mode` (string, optional): `"file"` or `"content"` (default)
 
 **Limits:**
-- Maximum 1000 matches
+- Stops at 100 matches (or matching files) and sets `truncated: true`
+- The text sent to the model is capped at 32 KB, ending with a note on how to narrow the search
 
 **Returns (content mode):**
 ```json
@@ -315,7 +316,7 @@ Replaces the agent's task list for multi-step work. Each call sends the complete
 **Parameters:**
 - `todos` (array, required, at most 30): items with
   - `content` (string): imperative description, e.g. "Run the tests"
-  - `activeForm` (string): present-continuous form shown while in progress, e.g. "Running the tests"
+  - `activeForm` (string, accepted but not in the schema): spinner text while in progress; the spinner shows `content` when it is absent
   - `status` (string): `pending`, `in_progress`, or `completed`; at most one item may be `in_progress`
 
 ## web_fetch
@@ -380,7 +381,7 @@ type CallMCPTool struct {
 }
 ```
 
-Large results return a preview plus the on-disk cache file:
+Results over 32 KB return a preview plus the on-disk cache file; the preview's omitted-output marker names that file:
 
 ```json
 {
@@ -390,7 +391,7 @@ Large results return a preview plus the on-disk cache file:
 }
 ```
 
-Use read_file with offset/limit or grep with path set to `artifact_path` to inspect large results incrementally.
+The model receives the content as plain text (with a cached-result note on cache hits), so it reads the saved path from the marker and inspects it with grep or read_file offset/limit. `web_fetch` results are sent the same way, prefixed with the HTTP status when it is not 200.
 
 ## DiffEmitter
 
