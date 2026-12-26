@@ -102,7 +102,7 @@ class RegressionTests(unittest.TestCase):
         args = ["--config", str(path), "--mcp-server-counts", "0", "5", "20", "--reps", "1", "--dry-run"]
         with redirect_stdout(io.StringIO()), patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
             bench.main(args)
-        config["mcp_profiles"] = {str(n): {"keen": config["tools"]["keen"]} for n in (0, 5, 20)}
+        config["mcp_profiles"] = {str(n): {"keen": {"mcp_config": {"servers": {}}}} for n in (0, 5, 20)}
         path.write_text(json.dumps(config))
         output = io.StringIO()
         with redirect_stdout(output):

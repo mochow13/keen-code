@@ -25,6 +25,9 @@ import statistics
 import subprocess
 import sys
 import time
+import tempfile
+
+import isolation
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -201,27 +204,27 @@ def build_command(tool_cfg: dict, model_cfg: dict, prompt: str, session_id: str 
     return [part.format(**values) for part in template]
 
 
-def prepare_worktree(fixture: Path, dest: Path) -> None:
+def prepare_worktree(fixture: Path, dest: Path, env=None) -> None:
     if dest.exists():
         raise FileExistsError(dest)
     shutil.copytree(fixture, dest)
-    subprocess.run(["git", "init", "-q"], cwd=dest, check=True)
-    subprocess.run(["git", "add", "-A"], cwd=dest, check=True)
+    subprocess.run(["git", "init", "-q", "--template="], cwd=dest, env=env, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=dest, env=env, check=True)
     subprocess.run(
         ["git", "-c", "user.email=bench@example.invalid", "-c", "user.name=bench",
          "commit", "-qm", "fixture"],
-        cwd=dest, check=True)
+        cwd=dest, env=env, check=True)
 
 
-def git_status(worktree: Path) -> str:
+def git_status(worktree: Path, env=None) -> str:
     out = subprocess.run(["git", "status", "--porcelain"], cwd=worktree,
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, env=env)
     return out.stdout.rstrip("\n")
 
 
-def changed_paths(worktree: Path) -> list[str]:
+def changed_paths(worktree: Path, env=None) -> list[str]:
     proc = subprocess.run(["git", "status", "--porcelain", "-z", "--untracked-files=all"],
-                          cwd=worktree, capture_output=True, text=True, check=True)
+                          cwd=worktree, capture_output=True, text=True, env=env, check=True)
     entries = iter(proc.stdout.split("\0"))
     paths = []
     for entry in entries:
@@ -235,16 +238,26 @@ def changed_paths(worktree: Path) -> list[str]:
 
 def run_task(tool: str, tool_cfg: dict, model_cfg: dict, task: dict, rep: int,
              results_dir: Path, keep_worktrees: bool) -> dict:
+    key = isolation.resolve_key(tool_cfg.get("auth", model_cfg.get("auth")))
+    with tempfile.TemporaryDirectory(prefix="keen-bench-") as temporary:
+        runtime = Path(temporary).resolve()
+        if runtime.is_relative_to(BENCH_DIR.parent):
+            raise ValueError("benchmark temporary directory must be outside the repository")
+        return _run_isolated_task(tool, tool_cfg, model_cfg, task, rep, results_dir,
+                                  keep_worktrees, runtime, key)
+
+
+def _run_isolated_task(tool, tool_cfg, model_cfg, task, rep, results_dir,
+                       keep_worktrees, runtime, key):
     fixture = BENCH_DIR / task.get("fixture", "fixtures/shop")
-    worktree = results_dir / "worktrees" / tool / f"{task['id']}-rep{rep}"
+    worktree = runtime / "workspace"
+    isolation.check_ancestors(worktree)
+    tool_cfg, env = isolation.prepare_tool(tool, tool_cfg, model_cfg, runtime / "runtime", key)
     raw_dir = results_dir / "raw" / tool / f"{task['id']}-rep{rep}"
     raw_dir.mkdir(parents=True, exist_ok=True)
-    prepare_worktree(fixture, worktree)
-
+    prepare_worktree(fixture, worktree, env=env)
     session_id, turns, total_usage, failure = None, [], empty_usage(), None
     usage_complete = True
-    env = dict(os.environ)
-    env.update(tool_cfg.get("env", {}))
     try:
         for index, prompt in enumerate(task["turns"], start=1):
             command = build_command(tool_cfg, model_cfg, prompt, session_id, task["id"], rep)
@@ -259,11 +272,13 @@ def run_task(tool: str, tool_cfg: dict, model_cfg: dict, task: dict, rep: int,
                 def decode(value):
                     return value.decode(errors="replace") if isinstance(value, bytes) else value or ""
                 stdout, stderr, exit_code = decode(exc.stdout), decode(exc.stderr), None
+            if key:
+                stdout, stderr = stdout.replace(key, "[REDACTED]"), stderr.replace(key, "[REDACTED]")
             (raw_dir / f"turn-{index:02d}.stdout").write_text(stdout)
             (raw_dir / f"turn-{index:02d}.stderr").write_text(stderr)
             turn = {"turn": index, "prompt": prompt, "command": command,
                     "exit_code": exit_code, "duration_ms": int((time.monotonic() - started) * 1000),
-                    "dirty_status": git_status(worktree)}
+                    "dirty_status": git_status(worktree, env=env)}
             turns.append(turn)
             if timed_out or exit_code != 0:
                 failure = "timeout" if timed_out else f"turn {index} exited {exit_code}"
@@ -287,12 +302,14 @@ def run_task(tool: str, tool_cfg: dict, model_cfg: dict, task: dict, rep: int,
     except OSError as exc:
         failure, usage_complete = str(exc), False
     try:
-        grade = grade_task(task, turns, worktree)
+        grade = grade_task(task, turns, worktree, env=env)
         if failure or len(turns) != len(task["turns"]):
             grade["passed"] = False
     finally:
-        if not keep_worktrees:
-            shutil.rmtree(worktree, ignore_errors=True)
+        if keep_worktrees:
+            dest = results_dir / "worktrees" / tool / f"{task['id']}-rep{rep}"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(worktree, dest)
 
     prices = model_cfg.get("prices_usd_per_1m", {})
     known_cost = cost_usd(total_usage, prices)
@@ -300,6 +317,9 @@ def run_task(tool: str, tool_cfg: dict, model_cfg: dict, task: dict, rep: int,
         "tool": tool, "task_id": task["id"], "suite": task["suite"], "rep": rep,
         "model": model_cfg.get("label"), "session_id": session_id,
         "failure": failure, "turns": turns, "usage": total_usage,
+        "isolation": {"fresh_home": True, "external_workspace": True, "inherited_env": False,
+                      "mcp_configured": any(bool(value) for value in tool_cfg.get("mcp_config", {}).values()),
+                      "credentials_preserved": False},
         "usage_complete": usage_complete, "known_cost_usd": known_cost,
         "cost_usd": known_cost if usage_complete else None,
         "first_turn_input_tokens": turns[0].get("first_request_input") if turns else None,
@@ -312,13 +332,13 @@ def run_task(tool: str, tool_cfg: dict, model_cfg: dict, task: dict, rep: int,
 # Grading (deterministic; see grading/rubric.md)
 # --------------------------------------------------------------------------
 
-def grade_task(task: dict, turns: list[dict], worktree: Path) -> dict:
+def grade_task(task: dict, turns: list[dict], worktree: Path, env=None) -> dict:
     checks, earned, possible = [], 0.0, 0.0
     for check in task["grading"]["checks"]:
         weight = float(check.get("weight", 1))
         possible += weight
         try:
-            passed, detail = run_check(check, turns, worktree)
+            passed, detail = run_check(check, turns, worktree, env=env)
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             passed, detail = False, f"check error: {exc}"
         earned += weight if passed else 0.0
@@ -328,7 +348,7 @@ def grade_task(task: dict, turns: list[dict], worktree: Path) -> dict:
     return {"score": round(score, 4), "passed": score >= 0.999, "checks": checks}
 
 
-def run_check(check: dict, turns: list[dict], worktree: Path) -> tuple[bool, str]:
+def run_check(check: dict, turns: list[dict], worktree: Path, env=None) -> tuple[bool, str]:
     kind = check["type"]
     if kind in ("answer_contains", "answer_json", "answer_regex"):
 
@@ -355,10 +375,10 @@ def run_check(check: dict, turns: list[dict], worktree: Path) -> tuple[bool, str
             missing = [p for p in check["patterns"] if p.lower() not in text]
         return (not missing, f"missing: {missing}" if missing else "all patterns present")
     if kind == "worktree_clean":
-        dirty = git_status(worktree)
+        dirty = git_status(worktree, env=env)
         return (not dirty, dirty or "clean")
     if kind == "changed_paths_subset":
-        extra = [p for p in changed_paths(worktree)
+        extra = [p for p in changed_paths(worktree, env=env)
                  if not any(p == allowed or p.startswith(allowed.rstrip("/") + "/")
                             for allowed in check["paths"])]
         return (not extra, f"unexpected changes: {extra}" if extra else "within allowed paths")
@@ -367,17 +387,17 @@ def run_check(check: dict, turns: list[dict], worktree: Path) -> tuple[bool, str
         dest = worktree / "tests" / "test_hidden.py"
         shutil.copyfile(source, dest)
         try:
-            return run_command_check(check, worktree)
+            return run_command_check(check, worktree, env=env)
         finally:
             dest.unlink(missing_ok=True)
     if kind == "command":
-        return run_command_check(check, worktree)
+        return run_command_check(check, worktree, env=env)
     return False, f"unknown check type {kind}"
 
 
-def run_command_check(check: dict, worktree: Path) -> tuple[bool, str]:
+def run_command_check(check: dict, worktree: Path, env=None) -> tuple[bool, str]:
     proc = subprocess.run(check["command"], cwd=worktree, capture_output=True,
-                          text=True, timeout=check.get("timeout_seconds", 300))
+                          text=True, timeout=check.get("timeout_seconds", 300), env=env)
     tail = (proc.stdout + proc.stderr)[-1500:]
     return (proc.returncode == 0, tail)
 
@@ -520,10 +540,10 @@ def main(argv: list[str] | None = None) -> int:
         if "mcp_servers" in task:
             for tool in tools:
                 profile = config.get("mcp_profiles", {}).get(str(task["mcp_servers"]), {}).get(tool)
-                if not profile or not all(k in profile for k in ("command", "command_with_session")):
+                if not profile or "mcp_config" not in profile:
                     parser.error(f"missing verified MCP profile for {tool}, {task['mcp_servers']} servers")
     reps = args.reps if args.reps is not None else int(config.get("reps", 3))
-    model_cfg = config["model"]
+    model_cfg = dict(config["model"], auth=config.get("auth", config["model"].get("auth")))
 
     matrix = [(tool, task["id"], rep) for task in tasks for rep in range(1, reps + 1)
               for tool in (tools[(rep - 1) % len(tools):] + tools[:(rep - 1) % len(tools)])]
@@ -536,6 +556,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         print("Dry run only — no model calls made.")
         return 0
+
+    try:
+        if not isolation.resolve_key(model_cfg.get("auth")):
+            parser.error("configure auth with an explicit API-key source")
+    except ValueError as exc:
+        parser.error(str(exc))
 
     for tool in tools:
         binary = config["tools"][tool]["command"][0]
@@ -556,7 +582,9 @@ def main(argv: list[str] | None = None) -> int:
             "tool_versions": {tool: tool_version(config["tools"][tool]) for tool in tools},
             "prices_usd_per_1m": model_cfg.get("prices_usd_per_1m"),
             "prices_source": model_cfg.get("prices_source"),
-            "matrix": matrix, "mcp_server_counts": args.mcp_server_counts}
+            "matrix": matrix, "mcp_server_counts": args.mcp_server_counts,
+            "isolation": "fresh external workspace and configuration home per task-run",
+            "model_config": {k: model_cfg.get(k) for k in ("provider", "model", "provider_model", "api_base_url", "thinking_effort")}}
     results = []
     for tool, task_id, rep in matrix:
         task = next(t for t in tasks if t["id"] == task_id)
@@ -580,7 +608,9 @@ def tool_version(tool_cfg: dict) -> str:
     if not command:
         return "unknown"
     try:
-        proc = subprocess.run(command, capture_output=True, text=True, timeout=30)
+        with tempfile.TemporaryDirectory(prefix="keen-version-") as temporary:
+            env = isolation.clean_env(Path(temporary))
+            proc = subprocess.run(command, capture_output=True, text=True, timeout=30, env=env)
         return (proc.stdout or proc.stderr).strip().splitlines()[0][:120]
     except Exception as exc:
         return f"unknown ({exc})"

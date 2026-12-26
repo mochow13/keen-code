@@ -265,3 +265,13 @@ should not quietly burn it.
   `session` event. Added that parser mapping and a continuation regression
   test after the first smoke attempt stopped before Pi's second turn.
   Smoke outputs remain diagnostic only, not publishable benchmark results.
+
+- 2026-12-26 (after both diagnostic pilots): Added external temporary workspaces,
+  fresh HOME/XDG and agent configuration/session directories per task-run,
+  runtime-only environment inheritance, explicit model/thinking and OpenCode
+  build agent selection, empty MCP settings for non-MCP runs, and temporary
+  API-key configuration. Personal configuration and memory are excluded.
+  Local fake-provider preflight checks actual requests for inherited-context
+  markers, fixture instructions, session continuity and reasoning fields.
+  Earlier pilots were not configuration-isolated and remain separate editions.
+  This is configuration isolation; container filesystem isolation is deferred.
