@@ -179,8 +179,9 @@ of the smoke phase (formats differ; Keen uses `--mcp-config` JSON).
   session resume, usage parsing (especially Pi's event shape), permission
   auto-approval, and MCP config formats. Fix parsers against saved raw
   output. Cost: cents. No numbers leave this phase.
-- **Phase 1 — pilot (12 tasks × 3 tools × 3 reps, cheap tier):** 108
-  task-runs. Estimates token spend from phase 0 before running; abort
+- **Phase 1 — pilot (cheap tier):** 10 context/edit tasks × 3 tools ×
+  3 reps = 90 runs, plus 36 MCP runs across server-count profiles.
+  Estimates token spend from phase 0 before running; abort
   threshold set in advance. Purpose: variance, failure modes, grading bugs.
 - **Phase 2 — published edition (5 reps, cheap + frontier tiers, plus 2–3
   pinned public repos with repo-specific tasks added under the same rules):**
@@ -240,3 +241,17 @@ should not quietly burn it.
   CLI comparison, multi-turn sessions, raw + normalised outputs; fixed:
   same model for all tools, cost from usage × prices, task success grading,
   MCP idle-context measurement, repetitions, Pi added).
+
+- 2026-12-26 (before model runs): Corrected path parsing, incomplete-run grading,
+  cached-token billing and factual answer checks. Added additive Keen
+  `request_usage` JSON so costs cover all requests, including compaction and
+  subagent records; preserved the existing final-request `usage` field.
+  Failures retain partial outputs and known spend; incomplete spend suppresses
+  cost comparisons rather than being treated as zero. Runs interleave tools,
+  save results incrementally and report per-task/per-suite costs with IQR.
+  Context growth is final-request input of the last turn minus first-request
+  input of the first turn, both including cache (not total turn spend).
+  MCP now runs separately with required operator-verified 0/5/20 profiles;
+  tool use runs only at 20 servers. Default pilot: 90 context/edit task-runs;
+  MCP pilot: 36 task-runs. These corrections supersede conflicting initial
+  protocol descriptions; no model results existed when they were made.

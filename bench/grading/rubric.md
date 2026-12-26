@@ -10,6 +10,8 @@ score; partial scores are reported as-is.
 | `hidden_tests` | Copy `grading/hidden/test_hidden.py` into the worktree after the agent finishes, run only the named test class | 3 |
 | `command` | Run an argv command in the worktree (visible test suite), exit 0 passes | 1 |
 | `answer_contains` | Named turn's answer contains every pattern, case-insensitive | 1 |
+| `answer_json` | Named turn returns the exact structured JSON facts (numeric values remain numeric) | 1 |
+| `answer_regex` | Named turn matches every case-insensitive regular expression | 1 |
 | `worktree_clean` | `git status --porcelain` is empty (read-only tasks) | 1 |
 | `changed_paths_subset` | Changed files are within the paths the prompt put in scope | 1 |
 
@@ -44,4 +46,4 @@ If an LLM judge is used:
 
 `timeout`, `exit_nonzero`, `parse_failure`, `permission_prompt`,
 `wrong_answer`, `hidden_test_failure`, `dirty_worktree`, `out_of_scope_diff`,
-`mcp_unavailable`. Every failure keeps its token spend in cost-per-success.
+`mcp_unavailable`. Every failure retains its known token spend. If spending is incomplete, cost-per-success is withheld for the affected group. Execution failure or missing turns always prevents success.

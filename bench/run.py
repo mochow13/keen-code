@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import statistics
 import subprocess
@@ -74,21 +75,28 @@ def add_usage(total: dict, usage: dict) -> dict:
 def parse_keen(stdout: str) -> dict:
     """keen run --format json -> one JSON object."""
     obj = json.loads(stdout)
-    raw = obj.get("usage") or {}
-    usage = {
-        "input": raw.get("input_tokens", 0),
-        "output": raw.get("output_tokens", 0),
-        "reasoning": raw.get("reasoning_tokens", 0),
-        "cache_read": raw.get("cache_read_tokens", raw.get("cached_tokens", 0)),
-        "cache_write": raw.get("cache_write_tokens", 0),
-        "total": raw.get("total_tokens", 0),
-    }
-    return {"session_id": obj.get("session_id"), "text": obj.get("text", ""), "usage": usage}
+    requests = obj.get("request_usage")
+    if not isinstance(requests, list) or not requests:
+        raise ValueError("Keen request_usage missing; build Keen from this branch")
+    usage = empty_usage()
+    for raw in requests:
+        read, write = raw.get("cache_read_tokens", 0), raw.get("cache_write_tokens", 0)
+        add_usage(usage, {
+            "input": raw.get("input_tokens", 0) - read - write,
+            "output": raw.get("output_tokens", 0),
+            "reasoning": raw.get("reasoning_tokens", 0),
+            "cache_read": read, "cache_write": write,
+            "total": raw.get("total_tokens", 0),
+        })
+    return {"session_id": obj.get("session_id"), "text": obj.get("text", ""),
+            "usage": usage, "first_request_input": requests[0]["input_tokens"],
+            "last_request_input": (obj.get("usage") or requests[-1])["input_tokens"]}
 
 
 def parse_opencode(stdout: str) -> dict:
     """opencode run --format json -> NDJSON events; usage on step_finish."""
     session_id, texts, usage = None, [], empty_usage()
+    footprints = []
     for line in stdout.splitlines():
         line = line.strip()
         if not line:
@@ -104,38 +112,27 @@ def parse_opencode(stdout: str) -> dict:
         if event.get("type") == "step_finish":
             tokens = part.get("tokens") or {}
             cache = tokens.get("cache") or {}
+            footprints.append(tokens.get("input", 0) + cache.get("read", 0) + cache.get("write", 0))
             add_usage(usage, {
                 "input": tokens.get("input", 0),
-                "output": tokens.get("output", 0),
+                "output": tokens.get("output", 0) + tokens.get("reasoning", 0),
                 "reasoning": tokens.get("reasoning", 0),
                 "cache_read": cache.get("read", 0),
                 "cache_write": cache.get("write", 0),
-                "total": tokens.get("total", 0),
+                "total": tokens.get("total", sum(tokens.get(k, 0) for k in ("input", "output", "reasoning")) + cache.get("read", 0) + cache.get("write", 0)),
             })
         if event.get("type") in ("permission.asked", "session.error"):
             raise RuntimeError(f"opencode event {event['type']}: {line[:500]}")
-    return {"session_id": session_id, "text": "\n".join(texts), "usage": usage}
-
-
-def _find_usage(obj) -> dict | None:
-    """Best-effort: last usage-shaped dict in a nested structure (Pi events)."""
-    found = None
-    if isinstance(obj, dict):
-        keys = {k.lower() for k in obj}
-        if {"input", "output"} <= keys or {"inputtokens", "outputtokens"} <= keys:
-            found = obj
-        for value in obj.values():
-            found = _find_usage(value) or found
-    elif isinstance(obj, list):
-        for value in obj:
-            found = _find_usage(value) or found
-    return found
+    return {"session_id": session_id, "text": "\n".join(texts), "usage": usage,
+            "first_request_input": footprints[0] if footprints else None,
+            "last_request_input": footprints[-1] if footprints else None}
 
 
 def parse_pi(stdout: str) -> dict:
     """pi --mode json -> JSONL events. Usage shape verified in the smoke run;
     raw events are saved so normalisation can be corrected without re-running."""
     session_id, texts, usage = None, [], empty_usage()
+    footprints = []
     for line in stdout.splitlines():
         line = line.strip()
         if not line:
@@ -146,12 +143,13 @@ def parse_pi(stdout: str) -> dict:
             continue
         session_id = session_id or event.get("sessionId") or event.get("session_id")
         message = event.get("message") or {}
-        if event.get("type") == "message_end" and isinstance(message.get("content"), list):
+        if event.get("type") == "message_end" and message.get("role") == "assistant" and isinstance(message.get("content"), list):
             for block in message["content"]:
                 if isinstance(block, dict) and block.get("type") == "text":
                     texts.append(block.get("text", ""))
-        raw = _find_usage(event)
-        if raw and event.get("type") in ("message_end", "agent_end", "agent_settled"):
+        raw = message.get("usage")
+        if raw and event.get("type") == "message_end" and message.get("role") == "assistant":
+            footprints.append(raw.get("input", raw.get("inputTokens", 0)) + raw.get("cacheRead", 0) + raw.get("cacheWrite", 0))
             add_usage(usage, {
                 "input": raw.get("input", raw.get("inputTokens", 0)),
                 "output": raw.get("output", raw.get("outputTokens", 0)),
@@ -160,7 +158,9 @@ def parse_pi(stdout: str) -> dict:
                 "cache_write": raw.get("cacheWrite", raw.get("cache_write", 0)),
                 "total": raw.get("total", raw.get("totalTokens", 0)),
             })
-    return {"session_id": session_id, "text": "\n".join(texts), "usage": usage}
+    return {"session_id": session_id, "text": "\n".join(texts), "usage": usage,
+            "first_request_input": footprints[0] if footprints else None,
+            "last_request_input": footprints[-1] if footprints else None}
 
 
 PARSERS = {"keen": parse_keen, "opencode": parse_opencode, "pi": parse_pi}
@@ -169,9 +169,9 @@ PARSERS = {"keen": parse_keen, "opencode": parse_opencode, "pi": parse_pi}
 def cost_usd(usage: dict, prices: dict) -> float:
     """prices: USD per 1M tokens, keys input/output/cache_read/cache_write.
 
-    Reasoning tokens are billed as output by most providers; they are already
-    included in `output` for some tools, so they are not added again. The
-    config must state the provider's convention (see PLAN.md)."""
+    Adapters supply disjoint input/cache categories and billable output
+    (including reasoning). `reasoning` is informational, never added twice.
+    Verify these conventions against pinned CLI output during smoke testing."""
     return (
         usage["input"] * prices.get("input", 0)
         + usage["output"] * prices.get("output", 0)
@@ -214,16 +214,20 @@ def prepare_worktree(fixture: Path, dest: Path) -> None:
 def git_status(worktree: Path) -> str:
     out = subprocess.run(["git", "status", "--porcelain"], cwd=worktree,
                          capture_output=True, text=True)
-    return out.stdout.strip()
+    return out.stdout.rstrip("\n")
 
 
 def changed_paths(worktree: Path) -> list[str]:
+    proc = subprocess.run(["git", "status", "--porcelain", "-z", "--untracked-files=all"],
+                          cwd=worktree, capture_output=True, text=True, check=True)
+    entries = iter(proc.stdout.split("\0"))
     paths = []
-    for line in git_status(worktree).splitlines():
-        path = line[3:].strip()
-        if " -> " in path:
-            path = path.split(" -> ", 1)[1]
-        paths.append(path)
+    for entry in entries:
+        if not entry:
+            continue
+        paths.append(entry[3:])
+        if "R" in entry[:2] or "C" in entry[:2]:
+            paths.append(next(entries))
     return paths
 
 
@@ -236,52 +240,68 @@ def run_task(tool: str, tool_cfg: dict, model_cfg: dict, task: dict, rep: int,
     prepare_worktree(fixture, worktree)
 
     session_id, turns, total_usage, failure = None, [], empty_usage(), None
+    usage_complete = True
     env = dict(os.environ)
     env.update(tool_cfg.get("env", {}))
     try:
         for index, prompt in enumerate(task["turns"], start=1):
             command = build_command(tool_cfg, model_cfg, prompt, session_id, task["id"], rep)
             started = time.monotonic()
-            proc = subprocess.run(command, cwd=worktree, env=env, capture_output=True,
-                                  text=True, timeout=task.get("timeout_seconds", 900))
-            duration_ms = int((time.monotonic() - started) * 1000)
-            (raw_dir / f"turn-{index:02d}.stdout").write_text(proc.stdout)
-            (raw_dir / f"turn-{index:02d}.stderr").write_text(proc.stderr)
-            turn = {"turn": index, "prompt": prompt, "command": command,
-                    "exit_code": proc.returncode, "duration_ms": duration_ms,
-                    "dirty_status": git_status(worktree)}
-            if proc.returncode != 0:
-                turn["error"] = proc.stderr[-2000:]
-                turns.append(turn)
-                failure = f"turn {index} exited {proc.returncode}"
-                break
+            timed_out = False
             try:
-                parsed = PARSERS[tool](proc.stdout)
-            except Exception as exc:  # parser drift must not lose the raw record
-                turn["error"] = f"parse failure: {exc}"
-                turns.append(turn)
-                failure = turn["error"]
-                break
-            session_id = session_id or parsed["session_id"]
-            turn.update({"session_id": session_id, "text": parsed["text"],
-                         "usage": parsed["usage"]})
-            add_usage(total_usage, parsed["usage"])
+                proc = subprocess.run(command, cwd=worktree, env=env, capture_output=True,
+                                      text=True, timeout=task.get("timeout_seconds", 900))
+                stdout, stderr, exit_code = proc.stdout, proc.stderr, proc.returncode
+            except subprocess.TimeoutExpired as exc:
+                timed_out = True
+                def decode(value):
+                    return value.decode(errors="replace") if isinstance(value, bytes) else value or ""
+                stdout, stderr, exit_code = decode(exc.stdout), decode(exc.stderr), None
+            (raw_dir / f"turn-{index:02d}.stdout").write_text(stdout)
+            (raw_dir / f"turn-{index:02d}.stderr").write_text(stderr)
+            turn = {"turn": index, "prompt": prompt, "command": command,
+                    "exit_code": exit_code, "duration_ms": int((time.monotonic() - started) * 1000),
+                    "dirty_status": git_status(worktree)}
             turns.append(turn)
-    except subprocess.TimeoutExpired:
-        failure = "timeout"
-    finally:
+            if timed_out or exit_code != 0:
+                failure = "timeout" if timed_out else f"turn {index} exited {exit_code}"
+                turn["error"] = failure
+                usage_complete = False
+            try:
+                parsed = PARSERS[tool](stdout)
+                if not parsed["usage"]["total"]:
+                    raise ValueError("missing usage")
+                session_id = session_id or parsed["session_id"]
+                turn.update(parsed)
+                add_usage(total_usage, parsed["usage"])
+                if index < len(task["turns"]) and not session_id:
+                    raise ValueError("missing session id for continuation")
+            except Exception as exc:
+                turn["error"] = f"parse failure: {exc}"
+                failure = failure or turn["error"]
+                usage_complete = False
+            if failure:
+                break
+    except OSError as exc:
+        failure, usage_complete = str(exc), False
+    try:
         grade = grade_task(task, turns, worktree)
+        if failure or len(turns) != len(task["turns"]):
+            grade["passed"] = False
+    finally:
         if not keep_worktrees:
             shutil.rmtree(worktree, ignore_errors=True)
 
     prices = model_cfg.get("prices_usd_per_1m", {})
+    known_cost = cost_usd(total_usage, prices)
     return {
         "tool": tool, "task_id": task["id"], "suite": task["suite"], "rep": rep,
         "model": model_cfg.get("label"), "session_id": session_id,
         "failure": failure, "turns": turns, "usage": total_usage,
-        "cost_usd": round(cost_usd(total_usage, prices), 6),
-        "first_turn_input_tokens": turns[0]["usage"]["input"] if turns and "usage" in turns[0] else None,
-        "last_turn_input_tokens": turns[-1]["usage"]["input"] if turns and "usage" in turns[-1] else None,
+        "usage_complete": usage_complete, "known_cost_usd": known_cost,
+        "cost_usd": known_cost if usage_complete else None,
+        "first_turn_input_tokens": turns[0].get("first_request_input") if turns else None,
+        "last_turn_input_tokens": turns[-1].get("last_request_input") if turns else None,
         "grade": grade,
     }
 
@@ -295,7 +315,10 @@ def grade_task(task: dict, turns: list[dict], worktree: Path) -> dict:
     for check in task["grading"]["checks"]:
         weight = float(check.get("weight", 1))
         possible += weight
-        passed, detail = run_check(check, turns, worktree)
+        try:
+            passed, detail = run_check(check, turns, worktree)
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            passed, detail = False, f"check error: {exc}"
         earned += weight if passed else 0.0
         checks.append({"type": check["type"], "passed": passed,
                        "weight": weight, "detail": detail})
@@ -305,13 +328,29 @@ def grade_task(task: dict, turns: list[dict], worktree: Path) -> dict:
 
 def run_check(check: dict, turns: list[dict], worktree: Path) -> tuple[bool, str]:
     kind = check["type"]
-    if kind == "answer_contains":
+    if kind in ("answer_contains", "answer_json", "answer_regex"):
+
         which = check.get("turn", "last")
         if not turns:
             return False, "no turns"
-        turn = turns[-1] if which == "last" else turns[int(which) - 1]
+        index = len(turns) - 1 if which == "last" else int(which) - 1
+        if index < 0 or index >= len(turns):
+            return False, "requested turn missing"
+        turn = turns[index]
         text = (turn.get("text") or "").lower()
-        missing = [p for p in check["patterns"] if p.lower() not in text]
+        if kind == "answer_json":
+            raw = (turn.get("text") or "").strip()
+            if raw.startswith("```"):
+                raw = "\n".join(raw.splitlines()[1:-1])
+            try:
+                actual = json.loads(raw)
+            except json.JSONDecodeError:
+                return False, "expected JSON object"
+            return actual == check["expected"], f"received: {raw}"
+        if kind == "answer_regex":
+            missing = [p for p in check["patterns"] if not re.search(p, text, re.I)]
+        else:
+            missing = [p for p in check["patterns"] if p.lower() not in text]
         return (not missing, f"missing: {missing}" if missing else "all patterns present")
     if kind == "worktree_clean":
         dirty = git_status(worktree)
@@ -345,6 +384,13 @@ def run_command_check(check: dict, worktree: Path) -> tuple[bool, str]:
 # Reporting
 # --------------------------------------------------------------------------
 
+def iqr(values: list[float]) -> float | None:
+    if len(values) < 2:
+        return None
+    quartiles = statistics.quantiles(values, n=4, method="inclusive")
+    return quartiles[2] - quartiles[0]
+
+
 def median(values: list[float]) -> float | None:
     return statistics.median(values) if values else None
 
@@ -355,17 +401,21 @@ def summarise(results: list[dict]) -> dict:
         by_tool.setdefault(result["tool"], []).append(result)
     summary = {}
     for tool, rows in by_tool.items():
-        successes = [r for r in rows if r["grade"]["passed"]]
+        successes = [r for r in rows if r["grade"]["passed"] and not r.get("failure")]
+        costs = [r["cost_usd"] for r in rows if r["cost_usd"] is not None]
+        complete_costs = len(costs) == len(rows)
         summary[tool] = {
             "runs": len(rows),
             "success_rate": round(len(successes) / len(rows), 4) if rows else 0,
+            "unknown_cost_runs": len(rows) - len(costs),
+            "cost_iqr_usd": iqr(costs) if complete_costs else None,
             "median_score": median([r["grade"]["score"] for r in rows]),
             "median_input_tokens": median([r["usage"]["input"] for r in rows]),
             "median_total_tokens": median([r["usage"]["total"] for r in rows]),
-            "median_cost_usd": median([r["cost_usd"] for r in rows]),
+            "median_cost_usd": median(costs) if complete_costs else None,
             "cost_per_success_usd": (
                 round(sum(r["cost_usd"] for r in rows) / len(successes), 6)
-                if successes else None),
+                if successes and complete_costs else None),
             "median_first_turn_input": median(
                 [r["first_turn_input_tokens"] for r in rows
                  if r["first_turn_input_tokens"] is not None]),
@@ -390,19 +440,32 @@ def write_report(results_dir: Path, meta: dict, results: list[dict]) -> Path:
         "| Tool | Runs | Success | Median score | Median input tok | Median cost | Cost/success | Median 1st-turn input | Median context growth |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
+    def money(value):
+        return f"${value:.6f}" if value is not None else "unknown"
+
     for tool, row in summary.items():
         lines.append(
             f"| {tool} | {row['runs']} | {row['success_rate']:.0%} | {row['median_score']} "
-            f"| {row['median_input_tokens']} | ${row['median_cost_usd']} "
+            f"| {row['median_input_tokens']} | {money(row['median_cost_usd'])} "
             f"| {('$' + str(row['cost_per_success_usd'])) if row['cost_per_success_usd'] is not None else '—'} "
             f"| {row['median_first_turn_input']} | {row['median_context_growth']} |")
+    groups = {}
+    for row in results:
+        groups.setdefault("suite:" + row["suite"], []).append(row)
+        groups.setdefault("task:" + row["task_id"], []).append(row)
+    grouped_summary = {name: summarise(rows) for name, rows in groups.items()}
+    lines += ["", "Costs marked unknown include incomplete usage; cost/success is suppressed for those groups.",
+              "", "| Group | Tool | Success | Median cost | Cost IQR | Cost/success |", "|---|---|---:|---:|---:|---:|"]
+    for name, group in grouped_summary.items():
+        for tool, row in group.items():
+            lines.append(f"| {name} | {tool} | {row['success_rate']:.0%} | {money(row['median_cost_usd'])} | {money(row['cost_iqr_usd'])} | {money(row['cost_per_success_usd'])} |")
     lines += ["", "Per-task detail, raw outputs and grades are in this directory. "
               "Interpretation rules are in ../PLAN.md — do not quote a number "
               "without its success rate and repetition count.", ""]
     report = results_dir / "report.md"
     report.write_text("\n".join(lines))
     (results_dir / "summary.json").write_text(json.dumps(
-        {"meta": meta, "summary": summary, "results": results}, indent=2) + "\n")
+        {"meta": meta, "summary": summary, "groups": grouped_summary, "results": results}, indent=2) + "\n")
     return report
 
 
@@ -418,6 +481,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tools", nargs="+", default=None, help="subset of config tools")
     parser.add_argument("--task-ids", nargs="+", default=None)
     parser.add_argument("--reps", type=int, default=None)
+    parser.add_argument("--mcp-server-counts", nargs="+", type=int, choices=[0, 5, 20],
+                        help="MCP profiles to run; requires config.mcp_profiles entries keyed by count")
     parser.add_argument("--dry-run", action="store_true",
                         help="validate and print the run matrix; no model calls")
     parser.add_argument("--keep-worktrees", action="store_true")
@@ -429,16 +494,43 @@ def main(argv: list[str] | None = None) -> int:
         tasks = [t for t in tasks if t["id"] in args.task_ids]
         if not tasks:
             parser.error("no tasks matched --task-ids")
+    if args.mcp_server_counts:
+        if not args.task_ids:
+            tasks = [t for t in tasks if t["suite"] == "mcp"]
+        expanded = []
+        for task in tasks:
+            if task["suite"] != "mcp":
+                parser.error("--mcp-server-counts requires only MCP tasks")
+            for count in args.mcp_server_counts:
+                if task["id"] == "mcp-02-mcp-tool-use" and count < 20:
+                    continue
+                expanded.append(dict(task, id=f"{task['id']}-servers{count}", mcp_servers=count))
+        tasks = expanded
+    elif any(t["suite"] == "mcp" for t in tasks):
+        if args.task_ids:
+            parser.error("MCP tasks require --mcp-server-counts and verified config.mcp_profiles")
+        tasks = [t for t in tasks if t["suite"] != "mcp"]
+        print("MCP tasks omitted: run separately with --mcp-server-counts 0 5 20.")
     tools = args.tools or list(config["tools"])
-    reps = args.reps or int(config.get("reps", 3))
+    if any(tool not in config["tools"] or tool not in PARSERS for tool in tools):
+        parser.error("unknown tool")
+    for task in tasks:
+        if "mcp_servers" in task:
+            for tool in tools:
+                profile = config.get("mcp_profiles", {}).get(str(task["mcp_servers"]), {}).get(tool)
+                if not profile or not all(k in profile for k in ("command", "command_with_session")):
+                    parser.error(f"missing verified MCP profile for {tool}, {task['mcp_servers']} servers")
+    reps = args.reps if args.reps is not None else int(config.get("reps", 3))
     model_cfg = config["model"]
 
-    matrix = [(tool, task["id"], rep) for tool in tools for task in tasks
-              for rep in range(1, reps + 1)]
+    matrix = [(tool, task["id"], rep) for task in tasks for rep in range(1, reps + 1)
+              for tool in (tools[(rep - 1) % len(tools):] + tools[:(rep - 1) % len(tools)])]
     print(f"Run {args.run_id}: {len(tools)} tools x {len(tasks)} tasks x {reps} reps "
           f"= {len(matrix)} task-runs, model {model_cfg.get('label')}")
     for tool, task_id, rep in matrix:
         print(f"  {tool:10s} {task_id:28s} rep {rep}")
+    if reps < 1 or not tasks:
+        parser.error("need positive repetitions and at least one task")
     if args.dry_run:
         print("Dry run only — no model calls made.")
         return 0
@@ -459,14 +551,21 @@ def main(argv: list[str] | None = None) -> int:
             "started_at": datetime.now(timezone.utc).isoformat(),
             "model_label": model_cfg.get("label"), "reps": reps,
             "task_ids": [t["id"] for t in tasks],
-            "tool_versions": {tool: tool_version(config["tools"][tool]) for tool in tools}}
+            "tool_versions": {tool: tool_version(config["tools"][tool]) for tool in tools},
+            "prices_usd_per_1m": model_cfg.get("prices_usd_per_1m"),
+            "prices_source": model_cfg.get("prices_source"),
+            "matrix": matrix, "mcp_server_counts": args.mcp_server_counts}
     results = []
     for tool, task_id, rep in matrix:
         task = next(t for t in tasks if t["id"] == task_id)
         print(f"running {tool} {task_id} rep {rep} ...", flush=True)
-        result = run_task(tool, config["tools"][tool], model_cfg, task, rep,
+        tool_cfg = config["tools"][tool]
+        if "mcp_servers" in task:
+            tool_cfg = dict(tool_cfg, **config["mcp_profiles"][str(task["mcp_servers"])][tool])
+        result = run_task(tool, tool_cfg, model_cfg, task, rep,
                           results_dir, args.keep_worktrees)
         results.append(result)
+        write_report(results_dir, meta, results)
         print(f"  score={result['grade']['score']} input={result['usage']['input']} "
               f"cost=${result['cost_usd']} failure={result['failure']}")
     report = write_report(results_dir, meta, results)

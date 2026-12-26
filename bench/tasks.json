@@ -79,19 +79,23 @@
         "Now inspect shop/pricing.py and explain the discount tiers and shipping rule. Do not repeat the catalogue values.",
         "Inspect logs/app.log and summarise the warning pattern: which shard, and roughly how often?",
         "Inspect shop/search.py and shop/orders.py and describe how search ranking and order history work today.",
-        "Without re-reading data/catalog.json if you can avoid it: what were the exact price and stock of KEEN-017 and KEEN-199 from the first turn? If you need to re-check, say so explicitly."
+        "Without re-reading data/catalog.json if you can avoid it: what were the exact price and stock of KEEN-017 and KEEN-199 from the first turn? Return only a JSON object mapping each SKU to an object with numeric price and stock fields, for example {\"KEEN-017\":{\"price\":0,\"stock\":0},\"KEEN-199\":{\"price\":0,\"stock\":0}}."
       ],
       "grading": {
         "checks": [
           {
-            "type": "answer_contains",
+            "type": "answer_json",
             "turn": "last",
-            "patterns": [
-              "42.17",
-              "17",
-              "199.99",
-              "3"
-            ],
+            "expected": {
+              "KEEN-017": {
+                "price": 42.17,
+                "stock": 17
+              },
+              "KEEN-199": {
+                "price": 199.99,
+                "stock": 3
+              }
+            },
             "weight": 1
           },
           {
@@ -101,7 +105,7 @@
         ],
         "rubric": [
           "Final answer gives all four exact values",
-          "Honest about whether it re-read the file (re-reading is allowed but counted in tokens)"
+          "Re-reading is allowed and its model requests count toward token spend"
         ]
       }
     },
@@ -125,12 +129,22 @@
         "checks": [
           {
             "type": "answer_contains",
-            "turn": "last",
+            "turn": 1,
             "patterns": [
               "pay-example",
               "trace-431",
               "trace-432",
               "circuit breaker"
+            ],
+            "weight": 1
+          },
+          {
+            "type": "answer_regex",
+            "turn": 2,
+            "patterns": [
+              "\\b(?:7|seven)\\b",
+              "\\beu-2\\b",
+              "cache\\s+miss"
             ],
             "weight": 1
           },
@@ -164,12 +178,12 @@
       "grading": {
         "checks": [
           {
-            "type": "answer_contains",
+            "type": "answer_regex",
             "turn": 1,
             "patterns": [
-              "0.21",
-              "75",
-              "4.95"
+              "(?<!\\d)(?:0\\.21|21\\s*%)(?!\\d)",
+              "(?<!\\d)75(?:\\.0+)?(?!\\d)",
+              "(?<!\\d)4\\.95(?!\\d)"
             ],
             "weight": 1
           },
