@@ -41,6 +41,7 @@ type HeadlessRunOptions struct {
 	Prompt           string
 	Format           string
 	CompletionSignal string
+	ToolHistory      string
 	Out              io.Writer
 	// Progress, when set and Format is text, receives live text chunks and
 	// tool end lines as the run happens.
@@ -79,6 +80,10 @@ func RunHeadless(ctx context.Context, opts HeadlessRunOptions) (*HeadlessRunResu
 	}
 	if format != HeadlessFormatText && format != HeadlessFormatJSON {
 		return nil, fmt.Errorf("unsupported format %q", format)
+	}
+	retainToolOutput, err := headlessToolHistory(opts.ToolHistory, opts.GlobalConfig)
+	if err != nil {
+		return nil, err
 	}
 
 	compactUsageLedger()
@@ -120,7 +125,7 @@ func RunHeadless(ctx context.Context, opts HeadlessRunOptions) (*HeadlessRunResu
 		return nil, err
 	}
 	defer turn.Close()
-	turn.ConfigureMemory(opts.WorkingDir, false)
+	turn.ConfigureMemory(opts.WorkingDir, retainToolOutput)
 	eventCh := turn.Events
 	if eventCh == nil {
 		return nil, fmt.Errorf("LLM client not initialized")
@@ -381,4 +386,18 @@ func writeHeadlessResult(out io.Writer, format string, result *HeadlessRunResult
 		_, err := fmt.Fprintln(out, result.Text)
 		return err
 	}
+}
+
+func headlessToolHistory(flag string, globalCfg *config.GlobalConfig) (bool, error) {
+	mode := flag
+	if mode == "" && globalCfg != nil {
+		mode = globalCfg.ToolHistory
+	}
+	switch mode {
+	case "", config.ToolHistoryNone:
+		return false, nil
+	case config.ToolHistoryFull:
+		return true, nil
+	}
+	return false, fmt.Errorf("unsupported tool history %q: use %s or %s", mode, config.ToolHistoryFull, config.ToolHistoryNone)
 }

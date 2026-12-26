@@ -63,7 +63,7 @@ keen --model-config ./model-config.json --mcp-config ./mcp-config.json
 | `/mcp [status\|connect <server>]` | Show MCP server status or connect a configured server |
 | `/mode [plan\|build\|yolo]` | Show or switch the agent mode |
 | `/subagents [list]` | List available subagent profiles |
-| `/tool-history [full\|none]` | Show or control whether future tool outputs are retained between turns |
+| `/tool-history [full\|none]` | Show or control whether future tool outputs are retained between turns; saved to the config file |
 | `/clear` or `/new` | Clear the current session and start a new one |
 | `/emptyq` | Clear the input queue (works while agent is streaming) |
 | `/logout` | Sign out of the current OAuth provider |
@@ -516,6 +516,7 @@ cat error.log | keen run "Explain this error"
 | `--provider <id>` | Override the configured provider for this run |
 | `--model <id>` | Override the configured model for this run |
 | `--completion-signal <str>` | Exit 0 only if the response contains `<str>`; exit 2 if it is missing |
+| `--tool-history <full\|none>` | Retain tool outputs between turns for this run; defaults to the configured `/tool-history` setting, else `none` |
 
 ### Progress and errors
 

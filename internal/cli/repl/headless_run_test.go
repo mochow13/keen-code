@@ -657,3 +657,28 @@ func TestRunHeadless_RequestUsagePreservesAllRequests(t *testing.T) {
 		})
 	}
 }
+
+func TestHeadlessToolHistory(t *testing.T) {
+	full := &config.GlobalConfig{ToolHistory: config.ToolHistoryFull}
+	tests := []struct {
+		name    string
+		flag    string
+		cfg     *config.GlobalConfig
+		want    bool
+		wantErr bool
+	}{
+		{name: "defaults to none", want: false},
+		{name: "uses config", cfg: full, want: true},
+		{name: "flag overrides config", flag: config.ToolHistoryNone, cfg: full, want: false},
+		{name: "flag full", flag: config.ToolHistoryFull, want: true},
+		{name: "rejects unknown", flag: "some", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := headlessToolHistory(tt.flag, tt.cfg)
+			if (err != nil) != tt.wantErr || got != tt.want {
+				t.Fatalf("headlessToolHistory(%q) = %v, %v; want %v, error %v", tt.flag, got, err, tt.want, tt.wantErr)
+			}
+		})
+	}
+}

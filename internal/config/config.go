@@ -33,6 +33,11 @@ const (
 	ProviderLiquid           = "liquid"
 )
 
+const (
+	ToolHistoryNone = "none"
+	ToolHistoryFull = "full"
+)
+
 const ConfigFixHint = "To fix configs manually, check ~/.keen/configs.json"
 
 type GlobalConfig struct {
@@ -40,6 +45,7 @@ type GlobalConfig struct {
 	ActiveModel       string                    `json:"active_model"`
 	ThinkingEffort    string                    `json:"thinking_effort,omitempty"`
 	ShowThinking      *bool                     `json:"show_thinking,omitempty"`
+	ToolHistory       string                    `json:"tool_history,omitempty"`
 	Theme             string                    `json:"theme,omitempty"`
 	AdversaryProvider string                    `json:"adversary_provider,omitempty"`
 	AdversaryModel    string                    `json:"adversary_model,omitempty"`
