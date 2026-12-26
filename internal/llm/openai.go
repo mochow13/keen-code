@@ -18,6 +18,7 @@ import (
 	"github.com/mochow13/keen-code/internal/tools"
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
+	"github.com/openai/openai-go/v3/packages/param"
 	"github.com/openai/openai-go/v3/packages/respjson"
 	"github.com/openai/openai-go/v3/shared"
 )
@@ -145,7 +146,7 @@ func logOpenAIMessageOrder(messages []openai.ChatCompletionMessageParamUnion) {
 	slog.Debug("OpenAI message order:\n" + string(prettyJSON))
 }
 
-func toOpenAIMessages(messages []core.Message) []openai.ChatCompletionMessageParamUnion {
+func toOpenAIMessages(messages []core.Message, replaySource string) []openai.ChatCompletionMessageParamUnion {
 	result := make([]openai.ChatCompletionMessageParamUnion, 0, len(messages))
 	for messageIndex, m := range messages {
 		content := history.FormatMessage(m)
@@ -155,7 +156,14 @@ func toOpenAIMessages(messages []core.Message) []openai.ChatCompletionMessagePar
 		case core.RoleUser:
 			result = append(result, openai.UserMessage(content))
 		case core.RoleAssistant:
-			for _, step := range history.MessageSteps(messageIndex, m) {
+			for _, step := range history.MessageSteps(messageIndex, m, replaySource) {
+				if step.Replay != nil {
+					result = append(result, param.Override[openai.ChatCompletionMessageParamUnion](step.Replay.Message))
+					for _, invocation := range step.Activities {
+						result = append(result, openai.ToolMessage(history.ToolOutputText(history.ReplayOutput(invocation.Activity)), invocation.ID))
+					}
+					continue
+				}
 				am := openai.ChatCompletionAssistantMessageParam{}
 				if step.Text != "" {
 					am.Content.OfString = openai.String(step.Text)
@@ -519,7 +527,7 @@ func (c *OpenAICompatibleClient) StreamChat(
 	go func() {
 		defer close(eventCh)
 
-		oaiMessages := toOpenAIMessages(messages)
+		oaiMessages := toOpenAIMessages(messages, c.replaySource())
 		oneShot := streamOpts.OneShot
 		var injectedPending []openai.ChatCompletionMessageParamUnion
 		if !oneShot {
@@ -609,7 +617,12 @@ func (c *OpenAICompatibleClient) StreamChat(
 			} else if streamOpts.DisableWriteToolCalls {
 				execRegistry = denyWriteToolRegistry(toolRegistry)
 			}
-			toolMsgs, activities := c.executeTools(ctx, toolCalls, execRegistry, eventCh)
+			callIDs := make([]string, len(toolCalls))
+			for i, toolCall := range toolCalls {
+				callIDs[i] = toolCall.ID
+			}
+			replay := toolStepReplay(c.replaySource(), callIDs, openai.ChatCompletionMessageParamUnion{OfAssistant: &assistant})
+			toolMsgs, activities := c.executeTools(ctx, toolCalls, replay, execRegistry, eventCh)
 			if len(toolMsgs) > 0 {
 				oaiMessages = append(oaiMessages, toolMsgs...)
 			}
@@ -680,7 +693,7 @@ func (c *OpenAICompatibleClient) compactHistory(
 		return err
 	}
 
-	*oaiMessages = toOpenAIMessages(replacement)
+	*oaiMessages = toOpenAIMessages(replacement, c.replaySource())
 	*compactionHistory = replacement
 	c.pendingState = nil
 	*injectedPending = nil
@@ -723,6 +736,10 @@ func (c *OpenAICompatibleClient) requestOptions(opts core.StreamOptions) []optio
 		requestOpts = append(requestOpts, option.WithHeader("x-opencode-session", opencodeSessionID(opts.SessionID)))
 	}
 	return requestOpts
+}
+
+func (c *OpenAICompatibleClient) replaySource() string {
+	return "openai-chat:" + string(c.provider) + "/" + c.model
 }
 
 func (c *OpenAICompatibleClient) Reset() {
@@ -768,13 +785,14 @@ func (c *OpenAICompatibleClient) emitTerminalEvent(
 func (c *OpenAICompatibleClient) executeTools(
 	ctx context.Context,
 	toolCalls []openai.ChatCompletionMessageFunctionToolCall,
+	replay *core.ToolStepReplay,
 	registry *tools.Registry,
 	eventCh chan<- core.StreamEvent,
 ) ([]openai.ChatCompletionMessageParamUnion, []core.HistoricalToolActivity) {
 	toolMessages := make([]openai.ChatCompletionMessageParamUnion, 0, len(toolCalls))
 	activities := make([]core.HistoricalToolActivity, 0, len(toolCalls))
 
-	for _, tc := range toolCalls {
+	for i, tc := range toolCalls {
 		input := map[string]any{}
 		if tc.Function.Arguments != "" {
 			if err := json.Unmarshal([]byte(tc.Function.Arguments), &input); err != nil {
@@ -782,7 +800,7 @@ func (c *OpenAICompatibleClient) executeTools(
 			}
 		}
 		slog.Debug("Tool request", "tool", tc.Function.Name, "input", input)
-		execution := executeTool(ctx, registry, tc.Function.Name, input, eventCh)
+		execution := executeTool(ctx, registry, tc.Function.Name, tc.ID, replayForCall(replay, i), input, eventCh)
 		toolOutput := history.ToolOutputText(execution.LLMOutput)
 		if execution.Err != nil {
 			toolOutput = history.SerializeJSON(map[string]any{"error": execution.Err.Error()})

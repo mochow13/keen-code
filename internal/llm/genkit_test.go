@@ -296,7 +296,7 @@ func TestToGenkitMessages_RendersTurnMemoryForAssistant(t *testing.T) {
 				ToolActivity: []core.HistoricalToolActivity{{Tool: "read_file", Input: map[string]any{"path": "a.go"}, Status: "success"}},
 			},
 		},
-	})
+	}, "")
 
 	if len(messages) != 3 {
 		t.Fatalf("expected tool call, result, and final message, got %#v", messages)
@@ -371,7 +371,7 @@ func TestGenkitClient_executeTools_Success(t *testing.T) {
 	}
 
 	eventCh := make(chan core.StreamEvent, 4)
-	parts, activities := client.executeTools(context.Background(), toolRequests, registry, eventCh)
+	parts, activities := client.executeTools(context.Background(), toolRequests, nil, registry, eventCh)
 
 	if len(parts) != 1 {
 		t.Fatalf("expected 1 tool response part, got %d", len(parts))
@@ -553,7 +553,7 @@ func TestGenkitClient_executeTools_Error(t *testing.T) {
 	}
 
 	eventCh := make(chan core.StreamEvent, 4)
-	parts, activities := client.executeTools(context.Background(), toolRequests, registry, eventCh)
+	parts, activities := client.executeTools(context.Background(), toolRequests, nil, registry, eventCh)
 
 	if len(parts) != 1 {
 		t.Fatalf("expected 1 tool response part, got %d", len(parts))

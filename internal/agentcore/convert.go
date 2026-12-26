@@ -109,6 +109,8 @@ func toTurnMemory(memory *core.TurnMemory) *TurnMemory {
 			HasRawOutput:   a.HasRawOutput,
 			RawOutput:      cloneInputValue(a.RawOutput),
 			RetainedOutput: cloneInputValue(a.RetainedOutput),
+			CallID:         a.CallID,
+			Replay:         a.Replay,
 		}
 	}
 	return &TurnMemory{ToolActivity: activities}
@@ -129,6 +131,8 @@ func fromTurnMemory(memory *TurnMemory) *core.TurnMemory {
 			HasRawOutput:   a.HasRawOutput,
 			RawOutput:      cloneInputValue(a.RawOutput),
 			RetainedOutput: cloneInputValue(a.RetainedOutput),
+			CallID:         a.CallID,
+			Replay:         a.Replay,
 		}
 	}
 	return &core.TurnMemory{ToolActivity: activities}
@@ -185,6 +189,8 @@ func toToolCall(toolCall *core.ToolCall) *ToolCall {
 		return nil
 	}
 	return &ToolCall{
+		ID:       toolCall.ID,
+		Replay:   toolCall.Replay,
 		Name:     toolCall.Name,
 		Input:    cloneInputMap(toolCall.Input),
 		Output:   cloneInputValue(toolCall.Output),
@@ -198,6 +204,8 @@ func fromToolCall(toolCall *ToolCall) *core.ToolCall {
 		return nil
 	}
 	return &core.ToolCall{
+		ID:       toolCall.ID,
+		Replay:   toolCall.Replay,
 		Name:     toolCall.Name,
 		Input:    cloneInputMap(toolCall.Input),
 		Output:   cloneInputValue(toolCall.Output),
@@ -353,6 +361,8 @@ func CloneTurnMemory(memory *TurnMemory) *TurnMemory {
 			HasRawOutput:   a.HasRawOutput,
 			RawOutput:      cloneInputValue(a.RawOutput),
 			RetainedOutput: cloneInputValue(a.RetainedOutput),
+			CallID:         a.CallID,
+			Replay:         a.Replay,
 		}
 	}
 	return &TurnMemory{ToolActivity: activities}

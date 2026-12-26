@@ -1,6 +1,9 @@
 package core
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 type Role string
 
@@ -21,14 +24,23 @@ type TurnMemory struct {
 }
 
 type HistoricalToolActivity struct {
-	TextOffset     int            `json:"text_offset"`
-	Tool           string         `json:"tool"`
-	Input          map[string]any `json:"input,omitempty"`
-	Status         string         `json:"status"`
-	ExitCode       *int           `json:"exit_code,omitempty"`
-	HasRawOutput   bool           `json:"-"`
-	RawOutput      any            `json:"-"`
-	RetainedOutput any            `json:"retained_output,omitempty"`
+	TextOffset     int             `json:"text_offset"`
+	Tool           string          `json:"tool"`
+	Input          map[string]any  `json:"input,omitempty"`
+	Status         string          `json:"status"`
+	ExitCode       *int            `json:"exit_code,omitempty"`
+	HasRawOutput   bool            `json:"-"`
+	RawOutput      any             `json:"-"`
+	RetainedOutput any             `json:"retained_output,omitempty"`
+	CallID         string          `json:"call_id,omitempty"`
+	Replay         *ToolStepReplay `json:"replay,omitempty"`
+}
+
+// Resent verbatim so rebuilt history keeps the prompt cache.
+type ToolStepReplay struct {
+	Source  string          `json:"source"`
+	CallIDs []string        `json:"call_ids"`
+	Message json.RawMessage `json:"message"`
 }
 
 func CloneMessage(message Message) Message {
@@ -169,6 +181,8 @@ type StreamOptions struct {
 }
 
 type ToolCall struct {
+	ID       string
+	Replay   *ToolStepReplay
 	Name     string
 	Input    map[string]any
 	Output   any

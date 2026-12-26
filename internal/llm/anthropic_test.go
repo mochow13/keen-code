@@ -772,7 +772,7 @@ func TestAnthropicClient_executeTools_Success(t *testing.T) {
 
 	uses := []toolUseEntry{{id: "id1", name: "success_tool", input: map[string]any{"message": "hi"}}}
 	eventCh := make(chan core.StreamEvent, 4)
-	blocks, activities := c.executeTools(context.Background(), uses, registry, eventCh)
+	blocks, activities := c.executeTools(context.Background(), uses, nil, registry, eventCh)
 	if len(activities) != 1 || activities[0].Status != "success" || !activities[0].HasRawOutput {
 		t.Fatalf("activities = %#v", activities)
 	}
@@ -804,7 +804,7 @@ func TestAnthropicClient_executeTools_Error(t *testing.T) {
 
 	uses := []toolUseEntry{{id: "id2", name: "failing_tool", input: map[string]any{}}}
 	eventCh := make(chan core.StreamEvent, 4)
-	blocks, activities := c.executeTools(context.Background(), uses, registry, eventCh)
+	blocks, activities := c.executeTools(context.Background(), uses, nil, registry, eventCh)
 	if len(activities) != 1 || activities[0].Status != "error" {
 		t.Fatalf("activities = %#v", activities)
 	}
@@ -830,7 +830,7 @@ func TestToAnthropicMessages_SystemAndConversation(t *testing.T) {
 		{Role: core.RoleAssistant, Content: "hi there"},
 	}
 
-	systemBlocks, msgParams := toAnthropicMessages(messages)
+	systemBlocks, msgParams := toAnthropicMessages(messages, "")
 
 	if len(systemBlocks) != 1 {
 		t.Fatalf("expected 1 system block, got %d", len(systemBlocks))
@@ -854,7 +854,7 @@ func TestToAnthropicMessages_TurnMemoryRendered(t *testing.T) {
 		},
 	}
 
-	_, msgParams := toAnthropicMessages(messages)
+	_, msgParams := toAnthropicMessages(messages, "")
 
 	if len(msgParams) != 3 {
 		t.Fatalf("expected tool call, result, and final message, got %d", len(msgParams))

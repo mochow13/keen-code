@@ -37,8 +37,11 @@ func (m *turnMemory) record(call *agentcore.ToolCall, offset int) {
 	if m.retainOutput {
 		activity.HasRawOutput = true
 		activity.RawOutput = call.Output
+		activity.CallID = call.ID
+		activity.Replay = call.Replay
 		if call.Error != "" {
 			activity.RawOutput = map[string]any{"error": call.Error}
+			activity.RetainedOutput = activity.RawOutput
 		} else {
 			activity.RetainedOutput = compress.ForLLM(call.Name, call.Output)
 		}

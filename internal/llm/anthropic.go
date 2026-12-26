@@ -154,7 +154,7 @@ func formatAnthropicTurnInput(system []anthropic.TextBlockParam, messages []anth
 	return input.String()
 }
 
-func toAnthropicMessages(messages []core.Message) ([]anthropic.TextBlockParam, []anthropic.MessageParam) {
+func toAnthropicMessages(messages []core.Message, replaySource string) ([]anthropic.TextBlockParam, []anthropic.MessageParam) {
 	var systemBlocks []anthropic.TextBlockParam
 	var msgParams []anthropic.MessageParam
 
@@ -168,7 +168,16 @@ func toAnthropicMessages(messages []core.Message) ([]anthropic.TextBlockParam, [
 				msgParams = append(msgParams, anthropic.NewUserMessage(anthropic.NewTextBlock(content)))
 			}
 		case core.RoleAssistant:
-			for _, step := range history.MessageSteps(messageIndex, m) {
+			for _, step := range history.MessageSteps(messageIndex, m, replaySource) {
+				if step.Replay != nil {
+					msgParams = append(msgParams, param.Override[anthropic.MessageParam](step.Replay.Message))
+					results := make([]anthropic.ContentBlockParamUnion, 0, len(step.Activities))
+					for _, invocation := range step.Activities {
+						results = append(results, anthropic.NewToolResultBlock(invocation.ID, history.ToolOutputText(history.ReplayOutput(invocation.Activity)), invocation.Activity.Status != "success"))
+					}
+					msgParams = append(msgParams, anthropic.NewUserMessage(results...))
+					continue
+				}
 				blocks := make([]anthropic.ContentBlockParamUnion, 0, len(step.Activities)+1)
 				if step.Text != "" {
 					blocks = append(blocks, anthropic.NewTextBlock(step.Text))
@@ -651,7 +660,7 @@ func (c *AnthropicClient) compactHistory(
 		return err
 	}
 
-	_, *msgParams = toAnthropicMessages(replacement)
+	_, *msgParams = toAnthropicMessages(replacement, c.replaySource())
 	*compactionHistory = replacement
 	c.pendingState = nil
 	*injectedPending = nil
@@ -672,7 +681,7 @@ func (c *AnthropicClient) StreamChat(
 	go func() {
 		defer close(eventCh)
 
-		systemBlocks, msgParams := toAnthropicMessages(messages)
+		systemBlocks, msgParams := toAnthropicMessages(messages, c.replaySource())
 		oneShot := streamOpts.OneShot
 		var injectedPending []anthropic.MessageParam
 		if !oneShot {
@@ -744,7 +753,8 @@ func (c *AnthropicClient) StreamChat(
 				slog.Debug("Anthropic usage unavailable for turn")
 			}
 
-			msgParams = append(msgParams, anthropic.NewAssistantMessage(assistantBlocks...))
+			assistant := anthropic.NewAssistantMessage(assistantBlocks...)
+			msgParams = append(msgParams, assistant)
 			if len(toolUses) == 0 {
 				if turn+1 < maxToolTurns && steering.receive() != "" {
 					compactionHistory = append(compactionHistory, core.Message{Role: core.RoleAssistant, Content: anthropicAssistantText(assistantBlocks)})
@@ -760,7 +770,12 @@ func (c *AnthropicClient) StreamChat(
 			} else if streamOpts.DisableWriteToolCalls {
 				execRegistry = denyWriteToolRegistry(toolRegistry)
 			}
-			toolResultBlocks, activities := c.executeTools(ctx, toolUses, execRegistry, eventCh)
+			callIDs := make([]string, len(toolUses))
+			for i, tu := range toolUses {
+				callIDs[i] = tu.id
+			}
+			replay := toolStepReplay(c.replaySource(), callIDs, assistant)
+			toolResultBlocks, activities := c.executeTools(ctx, toolUses, replay, execRegistry, eventCh)
 			msgParams = append(msgParams, anthropic.NewUserMessage(toolResultBlocks...))
 			compactionHistory = append(compactionHistory, core.Message{
 				Role:       core.RoleAssistant,
@@ -786,6 +801,10 @@ func (c *AnthropicClient) requestOptions(opts core.StreamOptions) []option.Reque
 		requestOpts = append(requestOpts, option.WithHeader("x-opencode-session", opencodeSessionID(opts.SessionID)))
 	}
 	return requestOpts
+}
+
+func (c *AnthropicClient) replaySource() string {
+	return "anthropic:" + string(c.provider) + "/" + c.model
 }
 
 func (c *AnthropicClient) Reset() {
@@ -872,15 +891,16 @@ func anthropicAssistantText(blocks []anthropic.ContentBlockParamUnion) string {
 func (c *AnthropicClient) executeTools(
 	ctx context.Context,
 	toolUses []toolUseEntry,
+	replay *core.ToolStepReplay,
 	registry *tools.Registry,
 	eventCh chan<- core.StreamEvent,
 ) ([]anthropic.ContentBlockParamUnion, []core.HistoricalToolActivity) {
 	resultBlocks := make([]anthropic.ContentBlockParamUnion, 0, len(toolUses))
 	activities := make([]core.HistoricalToolActivity, 0, len(toolUses))
 
-	for _, tu := range toolUses {
+	for i, tu := range toolUses {
 		slog.Debug("Tool request", "tool", tu.name, "input", tu.input)
-		execution := executeTool(ctx, registry, tu.name, tu.input, eventCh)
+		execution := executeTool(ctx, registry, tu.name, tu.id, replayForCall(replay, i), tu.input, eventCh)
 		resultContent := history.ToolOutputText(execution.LLMOutput)
 		if execution.Err != nil {
 			resultContent = history.SerializeJSON(map[string]any{"error": execution.Err.Error()})

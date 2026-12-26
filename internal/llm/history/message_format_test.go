@@ -23,7 +23,7 @@ func TestFormatMessageForProviderLeavesUserMessageUntouched(t *testing.T) {
 
 func TestHistoricalMessageStepsPreservesActivityOrder(t *testing.T) {
 	message := core.Message{Role: core.RoleAssistant, Content: "Let me inspect. Found it.", TurnMemory: &core.TurnMemory{ToolActivity: []core.HistoricalToolActivity{{TextOffset: 15, Tool: "read_file", Input: map[string]any{"path": "a.go"}, Status: "success"}, {TextOffset: 15, Tool: "grep", Input: map[string]any{"path": "internal", "pattern": "TODO"}, Status: "error"}}}}
-	steps := history.MessageSteps(2, message)
+	steps := history.MessageSteps(2, message, "")
 	if len(steps) != 2 || steps[0].Text != "Let me inspect." || steps[1].Text != " Found it." || len(steps[0].Activities) != 2 {
 		t.Fatalf("unexpected steps: %#v", steps)
 	}
@@ -74,7 +74,7 @@ func TestFormatMessageForProviderSkipsOffsetInsideUTF8Rune(t *testing.T) {
 
 func TestHistoricalMessageStepsHandlesBoundaryAndInvalidOffsets(t *testing.T) {
 	message := core.Message{Role: core.RoleAssistant, Content: "done", TurnMemory: &core.TurnMemory{ToolActivity: []core.HistoricalToolActivity{{TextOffset: -1, Tool: "invalid", Status: "error"}, {TextOffset: 0, Tool: "read_file", Status: "success"}, {TextOffset: 4, Tool: "bash", Input: map[string]any{"command": "go test ./..."}, Status: "success"}, {TextOffset: 5, Tool: "invalid", Status: "error"}}}}
-	steps := history.MessageSteps(0, message)
+	steps := history.MessageSteps(0, message, "")
 	if len(steps) != 3 || steps[0].Text != "" || steps[0].Activities[0].Activity.Tool != "read_file" || steps[1].Text != "done" || steps[1].Activities[0].Activity.Tool != "bash" || steps[2].Text != "" || len(steps[2].Activities) != 0 {
 		t.Fatalf("unexpected steps: %#v", steps)
 	}

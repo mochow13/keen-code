@@ -86,7 +86,7 @@ func TestCancelledToolStartDoesNotExecute(t *testing.T) {
 	if err := registry.Register(tool); err != nil {
 		t.Fatal(err)
 	}
-	result := executeTool(ctx, registry, tool.Name(), map[string]any{"value": "ok"}, make(chan core.StreamEvent))
+	result := executeTool(ctx, registry, tool.Name(), "", nil, map[string]any{"value": "ok"}, make(chan core.StreamEvent))
 	if !errors.Is(result.Err, context.Canceled) || tool.executed {
 		t.Fatalf("cancelled tool executed=%v, err=%v", tool.executed, result.Err)
 	}
