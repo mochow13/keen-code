@@ -7,11 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-26
+
 ### Added
 - Persist `/tool-history` as `tool_history` in the config file, and add `keen run --tool-history full|none` to override it per headless run.
 
 ### Changed
 - Replace hash-anchored edits with exact text replacement: `edit_file` takes `edits: [{old_text, new_text}]`, and `read_file`/`grep` show plain `N|` line numbers without hashes.
+- Reduce per-request token usage with plain-text tool results, more targeted reads, and smaller prompts.
+- Refresh the OpenCode Go and Moonshot model registries.
 
 ## [0.78.0] - 2026-12-24
 
@@ -1288,7 +1292,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GoReleaser config for cross-platform binary distribution
 - npm wrapper package for installation via `npm install -g keen-code`
 
-[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.78.0...HEAD
+[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.79.0...HEAD
+[0.79.0]: https://github.com/mochow13/keen-code/compare/v0.78.0...v0.79.0
 [0.78.0]: https://github.com/mochow13/keen-code/compare/v0.77.0...v0.78.0
 [0.77.0]: https://github.com/mochow13/keen-code/compare/v0.76.0...v0.77.0
 [0.76.0]: https://github.com/mochow13/keen-code/compare/v0.75.0...v0.76.0
