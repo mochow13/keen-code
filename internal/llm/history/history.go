@@ -13,6 +13,7 @@ import (
 type MessageStep struct {
 	Text       string
 	Activities []ToolInvocation
+	Replay     *core.ToolStepReplay
 }
 
 type ToolInvocation struct {
@@ -24,7 +25,7 @@ func FormatMessage(message core.Message) string {
 	return message.Content
 }
 
-func MessageSteps(messageIndex int, message core.Message) []MessageStep {
+func MessageSteps(messageIndex int, message core.Message, replaySource string) []MessageStep {
 	if message.Role != core.RoleAssistant || message.TurnMemory == nil || len(message.TurnMemory.ToolActivity) == 0 {
 		return []MessageStep{{Text: FormatMessage(message)}}
 	}
@@ -46,7 +47,7 @@ func MessageSteps(messageIndex int, message core.Message) []MessageStep {
 		}
 		activityIndex++
 
-		if len(steps) > 0 && activity.TextOffset == cursor && len(steps[len(steps)-1].Activities) > 0 {
+		if len(steps) > 0 && activity.TextOffset == cursor && len(steps[len(steps)-1].Activities) > 0 && activity.Replay == nil {
 			steps[len(steps)-1].Activities = append(steps[len(steps)-1].Activities, invocation)
 			continue
 		}
@@ -61,11 +62,30 @@ func MessageSteps(messageIndex int, message core.Message) []MessageStep {
 	if len(steps) == 0 {
 		return []MessageStep{{Text: FormatMessage(message)}}
 	}
+	for i := range steps {
+		applyReplay(&steps[i], replaySource)
+	}
 
 	finalMessage := message
 	finalMessage.Content = message.Content[cursor:]
 	steps = append(steps, MessageStep{Text: FormatMessage(finalMessage)})
 	return steps
+}
+
+func applyReplay(step *MessageStep, replaySource string) {
+	replay := step.Activities[0].Activity.Replay
+	if replay == nil || replaySource == "" || replay.Source != replaySource || len(replay.CallIDs) != len(step.Activities) {
+		return
+	}
+	for i, invocation := range step.Activities {
+		if invocation.Activity.CallID != replay.CallIDs[i] {
+			return
+		}
+	}
+	for i := range step.Activities {
+		step.Activities[i].ID = replay.CallIDs[i]
+	}
+	step.Replay = replay
 }
 
 func ToolInput(activity core.HistoricalToolActivity) map[string]any {
@@ -99,6 +119,13 @@ func ToolResult(activity core.HistoricalToolActivity) string {
 		ExitCode: activity.ExitCode,
 	}
 	return SerializeJSON(result)
+}
+
+func ReplayOutput(activity core.HistoricalToolActivity) any {
+	if activity.RetainedOutput == nil {
+		return map[string]any{}
+	}
+	return activity.RetainedOutput
 }
 
 func ToolOutputText(v any) string {

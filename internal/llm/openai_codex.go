@@ -85,7 +85,7 @@ func (c *OpenAICodexClient) StreamChat(ctx context.Context, messages []core.Mess
 	go func() {
 		defer close(eventCh)
 
-		instructions, input := codexInstructionsAndInput(messages)
+		instructions, input := codexInstructionsAndInput(messages, c.replaySource())
 		streamOpts := streamOptions(opts)
 		oneShot := streamOpts.OneShot
 		sessionID := streamOpts.SessionID
@@ -113,7 +113,7 @@ func (c *OpenAICodexClient) StreamChat(ctx context.Context, messages []core.Mess
 				return
 			}
 			if message := steering.receive(); message != "" {
-				input = append(input, toOpenAIResponseInput([]core.Message{{Role: core.RoleUser, Content: message}})...)
+				input = append(input, toOpenAIResponseInput([]core.Message{{Role: core.RoleUser, Content: message}}, "")...)
 				if !steering.apply(ctx, eventCh, &compactionHistory) {
 					return
 				}
@@ -173,6 +173,7 @@ func (c *OpenAICodexClient) StreamChat(ctx context.Context, messages []core.Mess
 			}
 			emitMissingFinalContent(ctx, eventCh, completed.OutputText(), streamedContent)
 
+			stepStart := len(input)
 			input = append(input, responseOutputInputs(completed.Output, toolCalls, streamedContent)...)
 			if len(toolCalls) == 0 {
 				if turn+1 < maxToolTurns && steering.receive() != "" {
@@ -189,7 +190,8 @@ func (c *OpenAICodexClient) StreamChat(ctx context.Context, messages []core.Mess
 			} else if streamOpts.DisableWriteToolCalls {
 				execRegistry = denyWriteToolRegistry(toolRegistry)
 			}
-			toolResults, activities := c.executeTools(ctx, toolCalls, execRegistry, eventCh)
+			replay := responseStepReplay(c.replaySource(), toolCalls, input[stepStart:])
+			toolResults, activities := c.executeTools(ctx, toolCalls, replay, execRegistry, eventCh)
 			input = append(input, toolResults...)
 			content := completed.OutputText()
 			compactionHistory = append(compactionHistory, core.Message{
@@ -205,6 +207,10 @@ func (c *OpenAICodexClient) StreamChat(ctx context.Context, messages []core.Mess
 	}()
 
 	return eventCh, nil
+}
+
+func (c *OpenAICodexClient) replaySource() string {
+	return "openai-codex:" + c.model
 }
 
 func (c *OpenAICodexClient) Reset() {
@@ -257,7 +263,7 @@ func (c *OpenAICodexClient) compactHistory(
 	}
 
 	*compactionHistory = replacement
-	*instructions, *input = codexInstructionsAndInput(replacement)
+	*instructions, *input = codexInstructionsAndInput(replacement, c.replaySource())
 	*injectedPending = nil
 	*turnStartLen = len(*input)
 	c.pendingState = nil
@@ -273,7 +279,7 @@ func codexHistoryTokenCount(messages []core.Message) int {
 	return tokenCount
 }
 
-func codexInstructionsAndInput(messages []core.Message) (string, []responses.ResponseInputItemUnionParam) {
+func codexInstructionsAndInput(messages []core.Message, replaySource string) (string, []responses.ResponseInputItemUnionParam) {
 	instructions := make([]string, 0, 1)
 	inputMessages := make([]core.Message, 0, len(messages))
 	for _, m := range messages {
@@ -286,7 +292,7 @@ func codexInstructionsAndInput(messages []core.Message) (string, []responses.Res
 		}
 		inputMessages = append(inputMessages, m)
 	}
-	return strings.Join(instructions, "\n\n"), toOpenAIResponseInput(inputMessages)
+	return strings.Join(instructions, "\n\n"), toOpenAIResponseInput(inputMessages, replaySource)
 }
 
 func (c *OpenAICodexClient) injectPendingState(input []responses.ResponseInputItemUnionParam) ([]responses.ResponseInputItemUnionParam, []responses.ResponseInputItemUnionParam) {
@@ -573,13 +579,14 @@ func appendCodexToolCall(toolCalls []responses.ResponseFunctionToolCall, seen ma
 func (c *OpenAICodexClient) executeTools(
 	ctx context.Context,
 	toolCalls []responses.ResponseFunctionToolCall,
+	replay *core.ToolStepReplay,
 	registry *tools.Registry,
 	eventCh chan<- core.StreamEvent,
 ) ([]responses.ResponseInputItemUnionParam, []core.HistoricalToolActivity) {
 	toolMessages := make([]responses.ResponseInputItemUnionParam, 0, len(toolCalls))
 	activities := make([]core.HistoricalToolActivity, 0, len(toolCalls))
 
-	for _, tc := range toolCalls {
+	for i, tc := range toolCalls {
 		input := map[string]any{}
 		if tc.Arguments != "" {
 			if err := json.Unmarshal([]byte(tc.Arguments), &input); err != nil {
@@ -587,7 +594,7 @@ func (c *OpenAICodexClient) executeTools(
 			}
 		}
 		slog.Debug("Tool request", "tool", tc.Name, "input", input)
-		execution := executeTool(ctx, registry, tc.Name, input, eventCh)
+		execution := executeTool(ctx, registry, tc.Name, tc.CallID, replayForCall(replay, i), input, eventCh)
 		toolOutput := history.ToolOutputText(execution.LLMOutput)
 		if execution.Err != nil {
 			toolOutput = history.SerializeJSON(map[string]any{"error": execution.Err.Error()})

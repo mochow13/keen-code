@@ -112,7 +112,7 @@ func NewBedrockClient(cfg *providerconfig.ClientConfig) (*BedrockClient, error) 
 	return c, nil
 }
 
-func toBedrockMessages(messages []core.Message) ([]brtypes.SystemContentBlock, []brtypes.Message) {
+func toBedrockMessages(messages []core.Message, replaySource string) ([]brtypes.SystemContentBlock, []brtypes.Message) {
 	var system []brtypes.SystemContentBlock
 	var result []brtypes.Message
 
@@ -128,7 +128,22 @@ func toBedrockMessages(messages []core.Message) ([]brtypes.SystemContentBlock, [
 				result = append(result, bedrockTextMessage(brtypes.ConversationRoleUser, content))
 			}
 		case core.RoleAssistant:
-			for _, step := range history.MessageSteps(messageIndex, m) {
+			for _, step := range history.MessageSteps(messageIndex, m, replaySource) {
+				if step.Replay != nil {
+					if blocks, ok := bedrockBlocksFromReplay(step.Replay.Message); ok {
+						result = append(result, brtypes.Message{Role: brtypes.ConversationRoleAssistant, Content: blocks})
+						resultBlocks := make([]brtypes.ContentBlock, 0, len(step.Activities))
+						for _, invocation := range step.Activities {
+							status := brtypes.ToolResultStatusSuccess
+							if invocation.Activity.Status != "success" {
+								status = brtypes.ToolResultStatusError
+							}
+							resultBlocks = append(resultBlocks, bedrockToolResultBlock(invocation.ID, history.ReplayOutput(invocation.Activity), status))
+						}
+						result = append(result, brtypes.Message{Role: brtypes.ConversationRoleUser, Content: resultBlocks})
+						continue
+					}
+				}
 				blocks := make([]brtypes.ContentBlock, 0, len(step.Activities)+1)
 				if step.Text != "" {
 					blocks = append(blocks, &brtypes.ContentBlockMemberText{Value: step.Text})
@@ -263,7 +278,7 @@ func (c *BedrockClient) StreamChat(
 	go func() {
 		defer close(eventCh)
 
-		system, msgParams := toBedrockMessages(messages)
+		system, msgParams := toBedrockMessages(messages, c.replaySource())
 		oneShot := streamOpts.OneShot
 		var injectedPending []brtypes.Message
 		if !oneShot {
@@ -289,7 +304,7 @@ func (c *BedrockClient) StreamChat(
 				return
 			}
 			if message := steering.receive(); message != "" {
-				_, user := toBedrockMessages([]core.Message{{Role: core.RoleUser, Content: message}})
+				_, user := toBedrockMessages([]core.Message{{Role: core.RoleUser, Content: message}}, "")
 				msgParams = append(msgParams, user...)
 				if !steering.apply(ctx, eventCh, &compactionHistory) {
 					return
@@ -348,7 +363,12 @@ func (c *BedrockClient) StreamChat(
 			} else if streamOpts.DisableWriteToolCalls {
 				execRegistry = denyWriteToolRegistry(toolRegistry)
 			}
-			toolResults, activities := c.executeTools(ctx, toolUses, execRegistry, eventCh)
+			callIDs := make([]string, len(toolUses))
+			for i, tu := range toolUses {
+				callIDs[i] = tu.id
+			}
+			replay := toolStepReplay(c.replaySource(), callIDs, bedrockReplayBlocks(assistantBlocks, toolUses))
+			toolResults, activities := c.executeTools(ctx, toolUses, replay, execRegistry, eventCh)
 			msgParams = append(msgParams, brtypes.Message{Role: brtypes.ConversationRoleUser, Content: toolResults})
 			compactionHistory = append(compactionHistory, core.Message{
 				Role:       core.RoleAssistant,
@@ -422,7 +442,7 @@ func (c *BedrockClient) compactHistory(
 		return err
 	}
 
-	_, *msgParams = toBedrockMessages(replacement)
+	_, *msgParams = toBedrockMessages(replacement, c.replaySource())
 	*compactionHistory = replacement
 	*injectedPending = nil
 	*turnStartLen = len(*msgParams)
@@ -639,6 +659,10 @@ func bedrockUsage(usage *brtypes.TokenUsage) *core.TokenUsage {
 	}
 }
 
+func (c *BedrockClient) replaySource() string {
+	return "bedrock:" + c.model
+}
+
 func (c *BedrockClient) Reset() {
 	c.pendingState = nil
 }
@@ -710,15 +734,16 @@ func (c *BedrockClient) exitIncomplete(
 func (c *BedrockClient) executeTools(
 	ctx context.Context,
 	toolUses []toolUseEntry,
+	replay *core.ToolStepReplay,
 	registry *tools.Registry,
 	eventCh chan<- core.StreamEvent,
 ) ([]brtypes.ContentBlock, []core.HistoricalToolActivity) {
 	resultBlocks := make([]brtypes.ContentBlock, 0, len(toolUses))
 	activities := make([]core.HistoricalToolActivity, 0, len(toolUses))
 
-	for _, tu := range toolUses {
+	for i, tu := range toolUses {
 		slog.Debug("Tool request", "tool", tu.name, "input", tu.input)
-		execution := executeTool(ctx, registry, tu.name, tu.input, eventCh)
+		execution := executeTool(ctx, registry, tu.name, tu.id, replayForCall(replay, i), tu.input, eventCh)
 		status := brtypes.ToolResultStatusSuccess
 		output := execution.LLMOutput
 		if execution.Err != nil {
@@ -727,19 +752,96 @@ func (c *BedrockClient) executeTools(
 		} else if output == nil {
 			output = map[string]any{}
 		}
-		var content brtypes.ToolResultContentBlock = &brtypes.ToolResultContentBlockMemberJson{Value: document.NewLazyDocument(output)}
-		if text, ok := output.(string); ok {
-			content = &brtypes.ToolResultContentBlockMemberText{Value: text}
-		}
-		resultBlocks = append(resultBlocks, &brtypes.ContentBlockMemberToolResult{
-			Value: brtypes.ToolResultBlock{
-				ToolUseId: aws.String(tu.id),
-				Content:   []brtypes.ToolResultContentBlock{content},
-				Status:    status,
-			},
-		})
+		resultBlocks = append(resultBlocks, bedrockToolResultBlock(tu.id, output, status))
 		activities = append(activities, execution.Activity)
 	}
 
 	return resultBlocks, activities
+}
+
+func bedrockToolResultBlock(id string, output any, status brtypes.ToolResultStatus) brtypes.ContentBlock {
+	var content brtypes.ToolResultContentBlock = &brtypes.ToolResultContentBlockMemberJson{Value: document.NewLazyDocument(output)}
+	if text, ok := output.(string); ok {
+		content = &brtypes.ToolResultContentBlockMemberText{Value: text}
+	}
+	return &brtypes.ContentBlockMemberToolResult{
+		Value: brtypes.ToolResultBlock{
+			ToolUseId: aws.String(id),
+			Content:   []brtypes.ToolResultContentBlock{content},
+			Status:    status,
+		},
+	}
+}
+
+// Bedrock SDK content blocks don't marshal to JSON.
+type bedrockReplayBlock struct {
+	Text      *string         `json:"text,omitempty"`
+	Reasoning *string         `json:"reasoning,omitempty"`
+	Signature *string         `json:"signature,omitempty"`
+	Redacted  []byte          `json:"redacted,omitempty"`
+	ToolUseID *string         `json:"tool_use_id,omitempty"`
+	ToolName  *string         `json:"tool_name,omitempty"`
+	ToolInput json.RawMessage `json:"tool_input,omitempty"`
+}
+
+func bedrockReplayBlocks(blocks []brtypes.ContentBlock, toolUses []toolUseEntry) []bedrockReplayBlock {
+	result := make([]bedrockReplayBlock, 0, len(blocks))
+	toolIndex := 0
+	for _, block := range blocks {
+		switch block := block.(type) {
+		case *brtypes.ContentBlockMemberText:
+			result = append(result, bedrockReplayBlock{Text: aws.String(block.Value)})
+		case *brtypes.ContentBlockMemberReasoningContent:
+			switch reasoning := block.Value.(type) {
+			case *brtypes.ReasoningContentBlockMemberReasoningText:
+				result = append(result, bedrockReplayBlock{Reasoning: reasoning.Value.Text, Signature: reasoning.Value.Signature})
+			case *brtypes.ReasoningContentBlockMemberRedactedContent:
+				result = append(result, bedrockReplayBlock{Redacted: reasoning.Value})
+			}
+		case *brtypes.ContentBlockMemberToolUse:
+			if toolIndex >= len(toolUses) {
+				return nil
+			}
+			input, err := json.Marshal(toolUses[toolIndex].input)
+			if err != nil {
+				return nil
+			}
+			toolIndex++
+			result = append(result, bedrockReplayBlock{ToolUseID: block.Value.ToolUseId, ToolName: block.Value.Name, ToolInput: input})
+		}
+	}
+	return result
+}
+
+func bedrockBlocksFromReplay(raw json.RawMessage) ([]brtypes.ContentBlock, bool) {
+	var replay []bedrockReplayBlock
+	if err := json.Unmarshal(raw, &replay); err != nil || len(replay) == 0 {
+		return nil, false
+	}
+	blocks := make([]brtypes.ContentBlock, 0, len(replay))
+	for _, block := range replay {
+		switch {
+		case block.Text != nil:
+			blocks = append(blocks, &brtypes.ContentBlockMemberText{Value: *block.Text})
+		case block.Reasoning != nil:
+			blocks = append(blocks, &brtypes.ContentBlockMemberReasoningContent{
+				Value: &brtypes.ReasoningContentBlockMemberReasoningText{
+					Value: brtypes.ReasoningTextBlock{Text: block.Reasoning, Signature: block.Signature},
+				},
+			})
+		case block.Redacted != nil:
+			blocks = append(blocks, &brtypes.ContentBlockMemberReasoningContent{
+				Value: &brtypes.ReasoningContentBlockMemberRedactedContent{Value: block.Redacted},
+			})
+		case block.ToolUseID != nil:
+			blocks = append(blocks, &brtypes.ContentBlockMemberToolUse{Value: brtypes.ToolUseBlock{
+				ToolUseId: block.ToolUseID,
+				Name:      block.ToolName,
+				Input:     document.NewLazyDocument(bedrockToolInput(string(block.ToolInput))),
+			}})
+		default:
+			return nil, false
+		}
+	}
+	return blocks, true
 }

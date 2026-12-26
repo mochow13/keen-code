@@ -94,7 +94,7 @@ func NewOpenAIResponsesClient(cfg *providerconfig.ClientConfig) (*OpenAIResponse
 	return c, nil
 }
 
-func toOpenAIResponseInput(messages []core.Message) []responses.ResponseInputItemUnionParam {
+func toOpenAIResponseInput(messages []core.Message, replaySource string) []responses.ResponseInputItemUnionParam {
 	result := make([]responses.ResponseInputItemUnionParam, 0, len(messages))
 	for messageIndex, m := range messages {
 		content := history.FormatMessage(m)
@@ -104,7 +104,19 @@ func toOpenAIResponseInput(messages []core.Message) []responses.ResponseInputIte
 		case core.RoleUser:
 			result = append(result, responses.ResponseInputItemParamOfMessage(content, responses.EasyInputMessageRoleUser))
 		case core.RoleAssistant:
-			for _, step := range history.MessageSteps(messageIndex, m) {
+			for _, step := range history.MessageSteps(messageIndex, m, replaySource) {
+				if step.Replay != nil {
+					var items []json.RawMessage
+					if err := json.Unmarshal(step.Replay.Message, &items); err == nil {
+						for _, item := range items {
+							result = append(result, param.Override[responses.ResponseInputItemUnionParam](item))
+						}
+						for _, invocation := range step.Activities {
+							result = append(result, responses.ResponseInputItemParamOfFunctionCallOutput(invocation.ID, history.ToolOutputText(history.ReplayOutput(invocation.Activity))))
+						}
+						continue
+					}
+				}
 				if step.Text != "" {
 					result = append(result, responses.ResponseInputItemParamOfMessage(step.Text, responses.EasyInputMessageRoleAssistant))
 				}
@@ -172,7 +184,7 @@ func (c *OpenAIResponsesClient) compactHistory(
 	}
 
 	*compactionHistory = replacement
-	*input = toOpenAIResponseInput(replacement)
+	*input = toOpenAIResponseInput(replacement, c.replaySource())
 	*turnStartLen = len(*input)
 	*replayedPendingInput = nil
 	c.pendingState = nil
@@ -224,7 +236,7 @@ func (c *OpenAIResponsesClient) StreamChat(
 	go func() {
 		defer close(eventCh)
 
-		input := toOpenAIResponseInput(messages)
+		input := toOpenAIResponseInput(messages, c.replaySource())
 		compactionHistory := slices.Clone(messages)
 		oneShot := streamOpts.OneShot
 		sessionID := streamOpts.SessionID
@@ -251,7 +263,7 @@ func (c *OpenAIResponsesClient) StreamChat(
 				return
 			}
 			if message := steering.receive(); message != "" {
-				input = append(input, toOpenAIResponseInput([]core.Message{{Role: core.RoleUser, Content: message}})...)
+				input = append(input, toOpenAIResponseInput([]core.Message{{Role: core.RoleUser, Content: message}}, "")...)
 				if !steering.apply(ctx, eventCh, &compactionHistory) {
 					return
 				}
@@ -310,6 +322,7 @@ func (c *OpenAIResponsesClient) StreamChat(
 			}
 			emitMissingFinalContent(ctx, eventCh, completed.OutputText(), streamedContent)
 
+			stepStart := len(input)
 			input = append(input, responseOutputInputs(completed.Output, toolCalls, streamedContent)...)
 			if len(toolCalls) == 0 {
 				if turn+1 < maxToolTurns && steering.receive() != "" {
@@ -326,7 +339,8 @@ func (c *OpenAIResponsesClient) StreamChat(
 			} else if streamOpts.DisableWriteToolCalls {
 				execRegistry = denyWriteToolRegistry(toolRegistry)
 			}
-			toolResults, activities := c.executeTools(ctx, toolCalls, execRegistry, eventCh)
+			replay := responseStepReplay(c.replaySource(), toolCalls, input[stepStart:])
+			toolResults, activities := c.executeTools(ctx, toolCalls, replay, execRegistry, eventCh)
 			input = append(input, toolResults...)
 			compactionHistory = append(compactionHistory, core.Message{
 				Role:       core.RoleAssistant,
@@ -341,6 +355,18 @@ func (c *OpenAIResponsesClient) StreamChat(
 	}()
 
 	return eventCh, nil
+}
+
+func (c *OpenAIResponsesClient) replaySource() string {
+	return "openai-responses:" + string(c.provider) + "/" + c.model
+}
+
+func responseStepReplay(source string, toolCalls []responses.ResponseFunctionToolCall, items []responses.ResponseInputItemUnionParam) *core.ToolStepReplay {
+	callIDs := make([]string, len(toolCalls))
+	for i, toolCall := range toolCalls {
+		callIDs[i] = toolCall.CallID
+	}
+	return toolStepReplay(source, callIDs, items)
 }
 
 func (c *OpenAIResponsesClient) Reset() {
@@ -603,13 +629,14 @@ func responseToolCallKey(tc responses.ResponseFunctionToolCall) string {
 func (c *OpenAIResponsesClient) executeTools(
 	ctx context.Context,
 	toolCalls []responses.ResponseFunctionToolCall,
+	replay *core.ToolStepReplay,
 	registry *tools.Registry,
 	eventCh chan<- core.StreamEvent,
 ) ([]responses.ResponseInputItemUnionParam, []core.HistoricalToolActivity) {
 	toolMessages := make([]responses.ResponseInputItemUnionParam, 0, len(toolCalls))
 	activities := make([]core.HistoricalToolActivity, 0, len(toolCalls))
 
-	for _, tc := range toolCalls {
+	for i, tc := range toolCalls {
 		input := map[string]any{}
 		if tc.Arguments != "" {
 			if err := json.Unmarshal([]byte(tc.Arguments), &input); err != nil {
@@ -617,7 +644,7 @@ func (c *OpenAIResponsesClient) executeTools(
 			}
 		}
 		slog.Debug("Tool request", "tool", tc.Name, "input", input)
-		execution := executeTool(ctx, registry, tc.Name, input, eventCh)
+		execution := executeTool(ctx, registry, tc.Name, tc.CallID, replayForCall(replay, i), input, eventCh)
 		toolOutput := history.ToolOutputText(execution.LLMOutput)
 		if execution.Err != nil {
 			toolOutput = history.SerializeJSON(map[string]any{"error": execution.Err.Error()})

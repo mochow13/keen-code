@@ -56,6 +56,8 @@ The persisted representation is a `TurnMemory` containing zero or more `Historic
 | `status` | `success` when the tool invocation completed without a tool error; otherwise `error` |
 | `exit_code` | Non-zero exit code extracted from a bash result, when available |
 | `raw_output` | Full tool result retained only in memory when `/tool-history full` was enabled for the turn; excluded from persisted JSON |
+| `call_id` | Provider call ID, recorded only with `/tool-history full` |
+| `replay` | On the first activity of each tool-calling step, with `/tool-history full`: the assistant message exactly as the client sent it (including reasoning), the client and model that sent it, and the step's call IDs |
 
 The current REPL collector retains inputs for `read_file`, `grep`, `glob`, `web_fetch`, `bash`, `delegate_task`, `call_mcp_tool`, `write_file`, and `edit_file`. Each retained top-level field is bounded to 4 KiB: non-string values are kept only when their JSON encoding fits, while string fields for `write_file` and `edit_file` are truncated to 4 KiB at a valid UTF-8 boundary. Oversized fields are omitted. Absolute paths for the file and search tools are made relative to the working directory when possible. Other than those bounds and path relativization, inputs are not converted into a sanitized or redacted form.
 
@@ -109,7 +111,9 @@ The actual retained input is used in the historical tool call. Empty placeholder
 - Bedrock uses assistant tool-use and user tool-result content blocks.
 - Genkit uses model tool-request and tool-response parts.
 
-Each replayed activity receives a synthetic ID of the form `historical_<message index>_<activity index>` so the provider can pair the call with its result. Original provider call IDs are not persisted in `TurnMemory`.
+Each replayed activity receives a synthetic ID of the form `historical_<message index>_<activity index>` so the provider can pair the call with its result.
+
+With `/tool-history full`, a step that has a `replay` record is instead resent as recorded: the stored assistant message, the original call IDs, and the results as they were sent live. The next turn's request then repeats the previous turn byte for byte, so the provider's prompt cache still covers it. The record is used only when the current client and model match the ones that sent it and its call IDs match the step's activities; otherwise the step falls back to the synthetic form above.
 
 Historical results normally contain only the compact status object and optional `exit_code`. If an in-memory activity has `HasRawOutput`, the provider formatter uses that raw output instead. This is always used for active-turn provider state and compaction, and is used for later REPL turns when `/tool-history full` was enabled when the activity was collected.
 

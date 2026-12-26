@@ -872,7 +872,7 @@ func TestToOpenAIMessages_RendersTurnMemoryForAssistant(t *testing.T) {
 				ToolActivity: []core.HistoricalToolActivity{{Tool: "read_file", Input: map[string]any{"path": "a.go"}, Status: "success"}},
 			},
 		},
-	})
+	}, "")
 
 	body, err := json.Marshal(messages)
 	if err != nil {
@@ -892,7 +892,7 @@ func TestToOpenAIMessagesRetainsAskUserInputAndOutput(t *testing.T) {
 			Status:         "success",
 			RetainedOutput: map[string]any{"answers": []string{"PostgreSQL"}, "cancelled": false},
 		}}},
-	}})
+	}}, "")
 
 	body, err := json.Marshal(messages)
 	if err != nil {
