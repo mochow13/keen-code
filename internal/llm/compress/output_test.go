@@ -2,6 +2,7 @@ package compress
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/mochow13/keen-code/internal/tools"
@@ -29,16 +30,6 @@ func TestForLLM_ReadFileReturnsPlainText(t *testing.T) {
 			want:   "8:abc|a\n9:def|b\n\n[Showing lines 8-9 of 9.]",
 		},
 		{
-			name:   "decoded session numbers",
-			output: map[string]any{"content": "5:abc|a", "offset": float64(5), "lines_read": float64(1), "total_lines": float64(9), "truncated": true},
-			want:   "5:abc|a\n\n[Showing lines 5-5 of 9. Use offset=6 to continue, or grep for the specific content you need.]",
-		},
-		{
-			name:   "missing offset falls back to first anchor",
-			output: map[string]any{"content": "4:abc|a\n5:def|b", "total_lines": 5, "truncated": false},
-			want:   "4:abc|a\n5:def|b\n\n[Showing lines 4-5 of 5.]",
-		},
-		{
 			name:   "empty file",
 			output: map[string]any{"content": "", "offset": 1, "lines_read": 0, "total_lines": 0, "truncated": false},
 			want:   "(empty file)",
@@ -61,47 +52,108 @@ func TestForLLM_ReadFileDoesNotModifyOriginal(t *testing.T) {
 	}
 }
 
-func TestForLLM_CompactsGlobFiles(t *testing.T) {
-	got := ForLLM(tools.GlobToolName, map[string]any{
-		"files": []string{"internal/llm/openai.go", "internal/llm/genkit.go"},
-	})
-	want := map[string]any{
-		"common_prefix": "internal/llm/",
-		"files":         []string{"openai.go", "genkit.go"},
+func TestForLLM_FileListsArePlainText(t *testing.T) {
+	tests := []struct {
+		name   string
+		tool   string
+		output map[string]any
+		want   string
+	}{
+		{
+			name:   "glob shared directory",
+			tool:   tools.GlobToolName,
+			output: map[string]any{"files": []string{"/repo/internal/llm/openai.go", "/repo/internal/llm/genkit.go"}},
+			want:   "Paths under /repo/internal/llm/\nopenai.go\ngenkit.go",
+		},
+		{
+			name:   "glob without shared directory",
+			tool:   tools.GlobToolName,
+			output: map[string]any{"files": []string{"one.go", "two.go"}},
+			want:   "one.go\ntwo.go",
+		},
+		{
+			name:   "glob empty",
+			tool:   tools.GlobToolName,
+			output: map[string]any{"files": []string{}},
+			want:   "No files found.",
+		},
+		{
+			name:   "grep file mode",
+			tool:   tools.GrepToolName,
+			output: map[string]any{"files": []string{"/repo/a.go", "/repo/b/c.go"}},
+			want:   "Paths under /repo/\na.go\nb/c.go",
+		},
+		{
+			name:   "grep file mode empty",
+			tool:   tools.GrepToolName,
+			output: map[string]any{"files": []string{}},
+			want:   "No matching files.",
+		},
 	}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("ForLLM() = %#v, want %#v", got, want)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ForLLM(tt.tool, tt.output); got != tt.want {
+				t.Fatalf("ForLLM() = %#v, want %q", got, tt.want)
+			}
+		})
 	}
 }
 
-func TestForLLM_CompactsGrepMatchesByFile(t *testing.T) {
+func TestForLLM_GrepMatchesAreGroupedPlainText(t *testing.T) {
+	long := strings.Repeat("x", maxMatchLineLength+10)
 	got := ForLLM(tools.GrepToolName, map[string]any{
 		"matches": []map[string]any{
-			{"file": "internal/llm/openai.go", "line_number": 10, "line": "first", "line_hash": "aaa"},
-			{"file": "internal/llm/openai.go", "line_number": 20, "line": "second", "line_hash": "bbb"},
-			{"file": "internal/llm/genkit.go", "line_number": 30, "line": "third", "line_hash": "ccc"},
+			{"file": "/repo/internal/llm/openai.go", "line_number": 10, "line": "first", "line_hash": "aaa"},
+			{"file": "/repo/internal/llm/openai.go", "line_number": 20, "line": `say "hi"`, "line_hash": "bbb"},
+			{"file": "/repo/internal/llm/genkit.go", "line_number": 30, "line": long, "line_hash": "ccc"},
 		},
 	})
-	want := map[string]any{
-		"common_prefix": "internal/llm/",
-		"matches": map[string][]map[string]any{
-			"openai.go": {
-				{"line_number": 10, "line": "first", "line_hash": "aaa"},
-				{"line_number": 20, "line": "second", "line_hash": "bbb"},
-			},
-			"genkit.go": {
-				{"line_number": 30, "line": "third", "line_hash": "ccc"},
-			},
-		},
+	want := "Paths under /repo/internal/llm/\nopenai.go\n10:aaa|first\n20:bbb|say \"hi\"\n\ngenkit.go\n30:ccc|" +
+		strings.Repeat("x", maxMatchLineLength) + "... (line truncated)"
+	if got != want {
+		t.Fatalf("ForLLM() = %q, want %q", got, want)
 	}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("ForLLM() = %#v, want %#v", got, want)
+	if got := ForLLM(tools.GrepToolName, map[string]any{"matches": []map[string]any{}}); got != "No matches." {
+		t.Fatalf("empty grep = %#v", got)
 	}
 }
 
-func TestForLLM_LeavesPathsWithoutSharedDirectoryUnchanged(t *testing.T) {
-	original := map[string]any{"files": []string{"one.go", "two.go"}}
-	if got := ForLLM(tools.GlobToolName, original); !reflect.DeepEqual(got, original) {
-		t.Fatalf("ForLLM() = %#v, want %#v", got, original)
+func TestForLLM_BashIsPlainText(t *testing.T) {
+	tests := []struct {
+		name   string
+		output map[string]any
+		want   string
+	}{
+		{
+			name:   "stdout",
+			output: map[string]any{"exit_code": 0, "stdout": "PASS\nok  pkg 0.1s\n", "truncated": false},
+			want:   "exit_code: 0\nPASS\nok  pkg 0.1s",
+		},
+		{
+			name:   "failure with stderr",
+			output: map[string]any{"exit_code": 1, "stdout": "", "stderr": "boom\n", "truncated": false},
+			want:   "exit_code: 1\nstderr:\nboom",
+		},
+		{
+			name:   "no output",
+			output: map[string]any{"exit_code": 0, "stdout": "", "truncated": false},
+			want:   "exit_code: 0\n(no output)",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ForLLM(tools.BashToolName, tt.output); got != tt.want {
+				t.Fatalf("ForLLM() = %#v, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestForLLM_UnexpectedShapesPassThrough(t *testing.T) {
+	original := map[string]any{"unexpected": true}
+	for _, tool := range []string{tools.GlobToolName, tools.GrepToolName, tools.BashToolName} {
+		if got := ForLLM(tool, original); !reflect.DeepEqual(got, original) {
+			t.Fatalf("%s: ForLLM() = %#v, want passthrough", tool, got)
+		}
 	}
 }

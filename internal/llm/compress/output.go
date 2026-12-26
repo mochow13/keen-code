@@ -2,7 +2,6 @@ package compress
 
 import (
 	"fmt"
-	"maps"
 	"strings"
 
 	"github.com/mochow13/keen-code/internal/tools"
@@ -18,32 +17,33 @@ func ForLLM(name string, output any) any {
 	case tools.ReadFileToolName:
 		return readFileText(result)
 	case tools.GlobToolName:
-		return compactGlob(result)
+		return fileListText(result, "No files found.")
 	case tools.GrepToolName:
-		return compactGrep(result)
+		if _, ok := result["files"]; ok {
+			return fileListText(result, "No matching files.")
+		}
+		return grepMatchesText(result)
+	case tools.BashToolName:
+		return bashText(result)
 	default:
 		return output
 	}
 }
 
-// readFileText sends file content as plain text: JSON-escaping every quote and
-// newline inflates token counts, especially for data and log files.
+// JSON-escaping quotes and newlines inflates tokens, especially for data and logs.
 func readFileText(result map[string]any) any {
 	content, ok := result["content"].(string)
 	if !ok {
 		return result
 	}
-	total, ok := intValue(result["total_lines"])
-	if !ok {
+	total, totalOK := result["total_lines"].(int)
+	lines, linesOK := result["lines_read"].(int)
+	offset, offsetOK := result["offset"].(int)
+	if !totalOK || !linesOK || !offsetOK {
 		return result
 	}
 	if total == 0 {
 		return "(empty file)"
-	}
-	lines, hasLines := intValue(result["lines_read"])
-	offset, hasOffset := intValue(result["offset"])
-	if !hasLines || !hasOffset {
-		lines, offset = strings.Count(content, "\n")+1, firstLineNumber(content)
 	}
 	end := offset + lines - 1
 	truncated, _ := result["truncated"].(bool)
@@ -57,56 +57,32 @@ func readFileText(result map[string]any) any {
 	}
 }
 
-func firstLineNumber(content string) int {
-	n := 0
-	for _, r := range content {
-		if r < '0' || r > '9' {
-			break
-		}
-		n = n*10 + int(r-'0')
-	}
-	return max(n, 1)
-}
+const maxMatchLineLength = 500
 
-func intValue(value any) (int, bool) {
-	switch v := value.(type) {
-	case int:
-		return v, true
-	case int64:
-		return int(v), true
-	case float64:
-		return int(v), v == float64(int(v))
-	default:
-		return 0, false
-	}
-}
-
-func compactGlob(result map[string]any) any {
+func fileListText(result map[string]any, empty string) any {
 	files, ok := result["files"].([]string)
 	if !ok {
 		return result
 	}
-
+	if len(files) == 0 {
+		return empty
+	}
 	prefix, relative := commonPathPrefix(files)
 	if prefix == "" {
-		return result
+		relative = files
 	}
-	compact := cloneMap(result)
-	compact["common_prefix"] = prefix
-	compact["files"] = relative
-	return compact
+	return pathsHeader(prefix) + strings.Join(relative, "\n")
 }
 
-func compactGrep(result map[string]any) any {
-	if _, ok := result["files"]; ok {
-		return compactGlob(result)
-	}
-
+// Grouping by file avoids repeating the path and JSON keys for every match.
+func grepMatchesText(result map[string]any) any {
 	matches, ok := result["matches"].([]map[string]any)
 	if !ok {
 		return result
 	}
-
+	if len(matches) == 0 {
+		return "No matches."
+	}
 	paths := make([]string, len(matches))
 	for i, match := range matches {
 		path, ok := match["file"].(string)
@@ -117,19 +93,62 @@ func compactGrep(result map[string]any) any {
 	}
 	prefix, relative := commonPathPrefix(paths)
 	if prefix == "" {
+		relative = paths
+	}
+	var sb strings.Builder
+	sb.WriteString(pathsHeader(prefix))
+	for i, match := range matches {
+		lineNumber, numberOK := match["line_number"].(int)
+		line, lineOK := match["line"].(string)
+		hash, hashOK := match["line_hash"].(string)
+		if !numberOK || !lineOK || !hashOK {
+			return result
+		}
+		if i == 0 || relative[i] != relative[i-1] {
+			if i > 0 {
+				sb.WriteString("\n")
+			}
+			sb.WriteString(relative[i])
+			sb.WriteString("\n")
+		}
+		if runes := []rune(line); len(runes) > maxMatchLineLength {
+			line = string(runes[:maxMatchLineLength]) + "... (line truncated)"
+		}
+		fmt.Fprintf(&sb, "%d:%s|%s\n", lineNumber, hash, line)
+	}
+	return strings.TrimSuffix(sb.String(), "\n")
+}
+
+// Saved-output paths already appear in the truncation markers.
+func bashText(result map[string]any) any {
+	exitCode, ok := result["exit_code"].(int)
+	if !ok {
 		return result
 	}
-
-	grouped := make(map[string][]map[string]any)
-	for i, match := range matches {
-		entry := cloneMap(match)
-		delete(entry, "file")
-		grouped[relative[i]] = append(grouped[relative[i]], entry)
+	stdout, _ := result["stdout"].(string)
+	stderr, _ := result["stderr"].(string)
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "exit_code: %d", exitCode)
+	if stdout == "" && stderr == "" {
+		sb.WriteString("\n(no output)")
+		return sb.String()
 	}
-	compact := cloneMap(result)
-	compact["common_prefix"] = prefix
-	compact["matches"] = grouped
-	return compact
+	if stdout != "" {
+		sb.WriteString("\n")
+		sb.WriteString(strings.TrimSuffix(stdout, "\n"))
+	}
+	if stderr != "" {
+		sb.WriteString("\nstderr:\n")
+		sb.WriteString(strings.TrimSuffix(stderr, "\n"))
+	}
+	return sb.String()
+}
+
+func pathsHeader(prefix string) string {
+	if prefix == "" {
+		return ""
+	}
+	return "Paths under " + prefix + "\n"
 }
 
 func commonPathPrefix(paths []string) (string, []string) {
@@ -161,10 +180,4 @@ func commonPathPrefix(paths []string) (string, []string) {
 		relative[i] = strings.TrimPrefix(path, prefix)
 	}
 	return prefix, relative
-}
-
-func cloneMap(source map[string]any) map[string]any {
-	clone := make(map[string]any, len(source))
-	maps.Copy(clone, source)
-	return clone
 }

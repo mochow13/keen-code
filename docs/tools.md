@@ -246,6 +246,17 @@ type GrepTool struct {
 
 The `line_number` and `line_hash` pair forms a `LINE:HASH` edit anchor usable directly in `edit_file` — a grep result needs no intermediate `read_file` purely to obtain global state. Read nearby context when you need it. Repeated lines share a hash but keep distinct line numbers.
 
+This map drives the UI. The model receives plain text instead: matches grouped under each file as `N:HASH|line`, with paths relative to a leading `Paths under <dir>` line when the paths share a directory, and match lines over 500 characters shortened (the hash still covers the full line):
+
+```
+Paths under /project/
+main.go
+10:719|func foo() {
+25:452|func foo() error {
+```
+
+`glob` results and grep's `file` mode use the same header with one path per line, and `bash` results reach the model as `exit_code: N` followed by the raw stdout and, when present, `stderr:` and its output.
+
 ## bash
 
 Executes shell commands with timeout and bounded inline output. Large stdout is saved to an artifact file so the model can inspect it later without flooding the prompt.
