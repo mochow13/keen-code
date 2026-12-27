@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-27
+
+### Changed
+- Show one command line and up to three output lines in collapsed REPL bash previews. Press Ctrl+O to expand.
+- Include stderr in bash tool results even when the command succeeds.
+- Drop retained tool output when switching to `/tool-history none`.
+
 ## [0.79.0] - 2026-12-26
 
 ### Added
@@ -1293,7 +1300,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GoReleaser config for cross-platform binary distribution
 - npm wrapper package for installation via `npm install -g keen-code`
 
-[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.79.0...HEAD
+[Unreleased]: https://github.com/mochow13/keen-code/compare/v0.81.0...HEAD
+[0.81.0]: https://github.com/mochow13/keen-code/compare/v0.79.0...v0.81.0
 [0.79.0]: https://github.com/mochow13/keen-code/compare/v0.78.0...v0.79.0
 [0.78.0]: https://github.com/mochow13/keen-code/compare/v0.77.0...v0.78.0
 [0.77.0]: https://github.com/mochow13/keen-code/compare/v0.76.0...v0.77.0
