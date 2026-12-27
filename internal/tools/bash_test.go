@@ -340,14 +340,14 @@ func TestBashTool_Execute_CapturesStderrForFailedCommand(t *testing.T) {
 	}
 }
 
-func TestBashTool_Execute_OmitsStderrForSuccessfulCommand(t *testing.T) {
+func TestBashTool_Execute_CapturesStderrForSuccessfulCommand(t *testing.T) {
 	tempDir := t.TempDir()
 	guard := filesystem.NewGuard(tempDir, nil)
 	mockPR := &mockBashPermissionRequester{allow: true}
 	tool := NewBashTool(guard, mockPR)
 
 	result, err := tool.Execute(context.Background(), map[string]any{
-		"command": "printf warning >&2",
+		"command": "printf output; printf warning >&2",
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -360,8 +360,11 @@ func TestBashTool_Execute_OmitsStderrForSuccessfulCommand(t *testing.T) {
 	if resultMap["exit_code"] != 0 {
 		t.Fatalf("expected exit code 0, got %v", resultMap["exit_code"])
 	}
-	if _, ok := resultMap["stderr"]; ok {
-		t.Fatal("stderr should be omitted for successful commands")
+	if resultMap["stdout"] != "output" {
+		t.Fatalf("expected stdout output, got %v", resultMap["stdout"])
+	}
+	if resultMap["stderr"] != "warning" {
+		t.Fatalf("expected stderr warning, got %v", resultMap["stderr"])
 	}
 }
 
@@ -623,6 +626,46 @@ func TestBashTool_Execute_TruncatesLargeStdoutToKeenBashFile(t *testing.T) {
 	}
 	if len(content) != 70000 {
 		t.Fatalf("expected stdout file to contain 70000 bytes, got %d", len(content))
+	}
+}
+
+func TestBashTool_Execute_TruncatesLargeStderrToKeenBashFile(t *testing.T) {
+	for _, exitCode := range []int{0, 7} {
+		t.Run(fmt.Sprintf("exit_%d", exitCode), func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			guard := filesystem.NewGuard(t.TempDir(), nil)
+			tool := NewBashTool(guard, &mockBashPermissionRequester{allow: true})
+
+			result, err := tool.Execute(context.Background(), map[string]any{
+				"command": fmt.Sprintf("awk 'BEGIN { for (i = 0; i < 70000; i++) printf \"x\" }' >&2; exit %d", exitCode),
+			})
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			resultMap := result.(map[string]any)
+			if resultMap["exit_code"] != exitCode || resultMap["stdout"] != "" {
+				t.Fatalf("expected exit code %d and empty stdout, got %v", exitCode, resultMap)
+			}
+			if resultMap["truncated"] != true {
+				t.Fatal("expected truncated stderr")
+			}
+			stderr, ok := resultMap["stderr"].(string)
+			if !ok || len(stderr) >= 70000 || !strings.Contains(stderr, "full stderr saved to") {
+				t.Fatal("expected stderr preview with saved output path")
+			}
+			stderrFile, ok := resultMap["stderr_file"].(string)
+			if !ok || filepath.Dir(stderrFile) != filepath.Join(home, ".keen", "bash") {
+				t.Fatalf("expected stderr file in ~/.keen/bash, got %v", resultMap["stderr_file"])
+			}
+			content, err := os.ReadFile(stderrFile)
+			if err != nil {
+				t.Fatalf("failed to read stderr file: %v", err)
+			}
+			if string(content) != strings.Repeat("x", 70000) {
+				t.Fatal("expected complete stderr in saved output file")
+			}
+		})
 	}
 }
 

@@ -25,9 +25,9 @@ Keen separates the active tool loop from the conversation history used for later
 ## Tool Output History
 
 > [!IMPORTANT]
-> **Need the model to retain exact tool results while you explore or ideate?** Run `/tool-history full`. Tool results from turns that start after this command are retained in cross-turn model history. Run `/tool-history none` to return to the compact default. Use `/tool-history` to show the current setting. The setting is saved as `tool_history` in `~/.keen/configs.json`, and `keen run --tool-history full|none` overrides it for one headless run.
+> **Need the model to retain exact tool results while you explore or ideate?** Run `/tool-history full`. Tool results from turns that start after this command are retained in cross-turn model history. Run `/tool-history none` to return to the compact default; this also strips retained results and replay records from earlier turns in the current session's history. Use `/tool-history` to show the current setting. The setting is saved as `tool_history` in `~/.keen/configs.json`, and `keen run --tool-history full|none` overrides it for one headless run.
 
-`none` is the session default. The setting applies only to future turns: enabling it cannot recover outputs that were already omitted, and disabling it does not remove raw outputs retained by earlier turns. Those earlier outputs remain until compaction removes them.
+`none` is the session default. Enabling `full` applies only to future turns and cannot recover outputs that were already omitted. Switching to `none` also removes retained outputs and replay records from earlier turns in the current in-memory history (`ask_user` answers are kept); this is not written back to the saved session.
 
 Full output history gives later turns the actual file contents, command output, search results, errors, and other tool results that were observed earlier. It is useful for ideation and other work that depends on revisiting earlier evidence, but increases prompt size, token cost, and the likelihood of compaction. `none` favors fresh tool calls, lower cost, and less stale context.
 

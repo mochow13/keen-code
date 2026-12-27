@@ -515,6 +515,7 @@ func (m *replModel) handleToolHistoryCommand(input string) replModel {
 	case "none":
 		m.toolHistory = toolHistoryNone
 		m.saveToolHistory(config.ToolHistoryNone)
+		m.dropRetainedToolOutput()
 		m.output.AddStyledLine("  ✓ Tool outputs will be omitted from future turns", repltheme.HighlightStyle)
 	case "":
 		if m.toolHistory == toolHistoryFull {
@@ -1009,6 +1010,16 @@ func (m *replModel) saveShowThinking(val bool) {
 	}
 	m.ctx.globalCfg.ShowThinking = &val
 	_ = m.ctx.loader.Save(m.ctx.globalCfg)
+}
+
+func (m *replModel) dropRetainedToolOutput() {
+	if m.agentCore == nil {
+		return
+	}
+	messages := m.agentCore.GetMessages()
+	if agentcore.DropRetainedToolOutput(messages) {
+		m.agentCore.ReplaceMessages(messages)
+	}
 }
 
 func (m *replModel) saveToolHistory(mode string) {

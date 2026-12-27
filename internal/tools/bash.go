@@ -43,7 +43,7 @@ func (t *BashTool) Description() string {
 Set isDangerous=true (always prompts the user) for destructive, irreversible, or secret-exposing commands: deleting files or data, discarding history or changes (git reset --hard, force push), irreversible system or configuration changes, killing processes that could lose data, or printing environment variables, credentials, tokens, or keys. Leave it false for recoverable work: project edits, git add or commit, lint, tests, builds, running the project, installing dependencies. When unsure, set true.
 
 - Times out after 300 seconds. Quote paths with spaces. Run independent commands as parallel calls instead of chaining with &&.
-- Keep output small with grep, head, tail, or quieter flags. Output over 32 KB per stream keeps its first 4 KB and last 24 KB, and the omitted-output marker gives the saved full output's path. Stderr is returned only on a non-zero exit.
+- Keep output small with grep, head, tail, or quieter flags. Output over 32 KB per stream keeps its first 4 KB and last 24 KB, and the omitted-output marker gives the saved full output's path. Nonempty stderr is returned regardless of exit code.
 - After truncation, narrow the command or grep the saved file instead of rerunning it.`
 }
 
@@ -142,11 +142,12 @@ func (t *BashTool) executeCommand(ctx context.Context, command, summary string) 
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, "bash", "-c", command)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
 
 	stdout, err := cmd.Output()
 
 	exitCode := 0
-	var stderr []byte
 
 	if err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
@@ -154,7 +155,6 @@ func (t *BashTool) executeCommand(ctx context.Context, command, summary string) 
 		}
 		if exitErr, ok := err.(*exec.ExitError); ok {
 			exitCode = exitErr.ExitCode()
-			stderr = exitErr.Stderr
 		} else {
 			return nil, fmt.Errorf("command execution failed: %w", err)
 		}
@@ -164,7 +164,7 @@ func (t *BashTool) executeCommand(ctx context.Context, command, summary string) 
 	if err != nil {
 		return nil, err
 	}
-	stderrResult, err := summarizeCommandOutput("stderr", stderr)
+	stderrResult, err := summarizeCommandOutput("stderr", stderr.Bytes())
 	if err != nil {
 		return nil, err
 	}

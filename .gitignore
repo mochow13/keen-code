@@ -11,3 +11,4 @@ _docs/
 mkdocs.yml
 .cache/
 *_ANALYSIS.md
+bench/

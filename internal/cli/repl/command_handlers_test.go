@@ -2624,3 +2624,19 @@ func TestHandleBangCommandRejectsEmptyCommand(t *testing.T) {
 		t.Fatal("empty shell command activated shell execution")
 	}
 }
+
+func TestHandleToolHistoryNoneDropsRetainedToolOutput(t *testing.T) {
+	m := newTestModel()
+	m.agentCore = &mockAgentCore{messages: []agentcore.Message{
+		{Role: agentcore.RoleAssistant, Content: "Done.", TurnMemory: &agentcore.TurnMemory{ToolActivity: []agentcore.HistoricalToolActivity{{
+			Tool: agentcore.ToolNameReadFile, Status: "success", HasRawOutput: true, RawOutput: "raw", RetainedOutput: "1|x", CallID: "c1",
+		}}}},
+	}}
+
+	result := m.handleToolHistoryCommand("/tool-history none")
+
+	activity := result.agentCore.GetMessages()[0].TurnMemory.ToolActivity[0]
+	if activity.HasRawOutput || activity.RetainedOutput != nil || activity.CallID != "" || activity.Tool != agentcore.ToolNameReadFile {
+		t.Fatalf("expected compacted history, got %+v", activity)
+	}
+}

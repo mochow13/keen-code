@@ -130,6 +130,11 @@ func TestForLLM_BashIsPlainText(t *testing.T) {
 			want:   "exit_code: 0\nPASS\nok  pkg 0.1s",
 		},
 		{
+			name:   "success with stderr",
+			output: map[string]any{"exit_code": 0, "stdout": "", "stderr": "Ran 6 tests\nOK\n", "truncated": false},
+			want:   "exit_code: 0\nstderr:\nRan 6 tests\nOK",
+		},
+		{
 			name:   "failure with stderr",
 			output: map[string]any{"exit_code": 1, "stdout": "", "stderr": "boom\n", "truncated": false},
 			want:   "exit_code: 1\nstderr:\nboom",
