@@ -78,8 +78,12 @@ recorded in config.
 
 ## 4. Tasks
 
-`tasks.json` holds 12 tasks in three suites. Prompts are sent verbatim, in
-order, one session per task-run, identical for every tool.
+`tasks.json` now holds the long-v1 edition: 12 twelve-turn tasks, each graded
+at checkpoints after turns 4, 8 and 12. A checkpoint's grade is recorded when
+it runs, so a later fix cannot pass an earlier stage. The three suites below
+are the earlier edition, kept in `tasks-legacy.json` (`--tasks` selects it).
+Prompts are sent verbatim, in order, one session per task-run, identical for
+every tool.
 
 - **Context suite** (ctx-01…04, long-01): multi-turn read-only exploration,
   recall under tool-output pressure, long-log diagnosis, pricing Q&A, and a

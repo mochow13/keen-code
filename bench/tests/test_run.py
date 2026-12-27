@@ -75,7 +75,7 @@ class RegressionTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.worktree = self.root / "fixture"
         bench.prepare_worktree(bench.BENCH_DIR / "fixtures/shop", self.worktree)
-        self.tasks = bench.load_json(bench.BENCH_DIR / "tasks.json")["tasks"]
+        self.tasks = bench.load_json(bench.BENCH_DIR / "tasks-legacy.json")["tasks"]
 
     def task(self, prefix):
         return next(t for t in self.tasks if t["id"].startswith(prefix))
@@ -99,7 +99,7 @@ class RegressionTests(unittest.TestCase):
         config["tools"] = {"keen": config["tools"]["keen"]}
         path = self.root / "config.json"
         path.write_text(json.dumps(config))
-        args = ["--config", str(path), "--mcp-server-counts", "0", "5", "20", "--reps", "1", "--dry-run"]
+        args = ["--config", str(path), "--tasks", str(bench.BENCH_DIR / "tasks-legacy.json"), "--mcp-server-counts", "0", "5", "20", "--reps", "1", "--dry-run"]
         with redirect_stdout(io.StringIO()), patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
             bench.main(args)
         config["mcp_profiles"] = {str(n): {"keen": {"mcp_config": {"servers": {}}}} for n in (0, 5, 20)}

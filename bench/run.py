@@ -58,7 +58,23 @@ def validate_tasks(doc: dict) -> list[dict]:
         seen.add(task["id"])
         if not task["turns"] or not all(isinstance(t, str) and t.strip() for t in task["turns"]):
             raise ValueError(f"task {task['id']}: turns must be non-empty strings")
+        checkpoint_turns = set()
+        for check in task["grading"].get("checks", []):
+            if check.get("type") != "checkpoint":
+                continue
+            turn = check.get("turn")
+            if not isinstance(turn, int) or not 1 <= turn <= len(task["turns"]):
+                raise ValueError(f"task {task['id']}: checkpoint turn {turn} out of range")
+            if turn in checkpoint_turns:
+                raise ValueError(f"task {task['id']}: duplicate checkpoint for turn {turn}")
+            if not check.get("checks"):
+                raise ValueError(f"task {task['id']}: checkpoint for turn {turn} has no checks")
+            checkpoint_turns.add(turn)
     return tasks
+
+
+def checkpoints_by_turn(task: dict) -> dict[int, list[dict]]:
+    return {c["turn"]: c["checks"] for c in task["grading"]["checks"] if c["type"] == "checkpoint"}
 
 
 # --------------------------------------------------------------------------
@@ -258,6 +274,7 @@ def _run_isolated_task(tool, tool_cfg, model_cfg, task, rep, results_dir,
     prepare_worktree(fixture, worktree, env=env)
     session_id, turns, total_usage, failure = None, [], empty_usage(), None
     usage_complete = True
+    checkpoints = checkpoints_by_turn(task)
     try:
         for index, prompt in enumerate(task["turns"], start=1):
             command = build_command(tool_cfg, model_cfg, prompt, session_id, task["id"], rep)
@@ -297,6 +314,10 @@ def _run_isolated_task(tool, tool_cfg, model_cfg, task, rep, results_dir,
                 turn["error"] = f"parse failure: {exc}"
                 failure = failure or turn["error"]
                 usage_complete = False
+            # Graded now so a later fix cannot retroactively pass an earlier stage.
+            if not failure and index in checkpoints:
+                turn["checkpoint_grade"] = grade_task(
+                    {"grading": {"checks": checkpoints[index]}}, turns, worktree, env=env)
             if failure:
                 break
     except OSError as exc:
@@ -374,6 +395,12 @@ def run_check(check: dict, turns: list[dict], worktree: Path, env=None) -> tuple
         else:
             missing = [p for p in check["patterns"] if p.lower() not in text]
         return (not missing, f"missing: {missing}" if missing else "all patterns present")
+    if kind == "checkpoint":
+        index = check["turn"] - 1
+        grade = turns[index].get("checkpoint_grade") if 0 <= index < len(turns) else None
+        if not grade:
+            return False, f"turn {check['turn']} checkpoint not graded"
+        return grade["passed"], f"turn {check['turn']} score {grade['score']}"
     if kind == "worktree_clean":
         dirty = git_status(worktree, env=env)
         return (not dirty, dirty or "clean")

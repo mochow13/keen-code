@@ -1,602 +1,1999 @@
 {
-  "version": 1,
-  "description": "Context-budget benchmark tasks. Prompts are sent verbatim, in order, in one session per task. Grading checks are defined in grading/rubric.md and executed by run.py.",
+  "version": 2,
+  "edition": "long-v1",
+  "description": "Default long-session edition. Twelve new 12-turn tasks, one session each, with cumulative acceptance checkpoints at turns 4/8/12. Legacy tasks remain in tasks-legacy.json; results from different editions must not be pooled.",
   "tasks": [
     {
-      "id": "ctx-01-explore-orders",
-      "suite": "context",
-      "title": "Map the order lifecycle (multi-turn, read-only)",
-      "fixture": "fixtures/shop",
-      "difficulty": "medium",
-      "tags": [
-        "multi-turn",
-        "read-only",
-        "turn-memory"
-      ],
-      "timeout_seconds": 900,
-      "turns": [
-        "Explore this repository without modifying any files. Explain how an order moves from placement to shipping, naming the files and functions involved.",
-        "Which component owns stock, and what exactly happens to stock at placement time versus shipping time?",
-        "If a customer cancels a placed order today, what happens to the reserved stock? Answer from the code, not from what should happen.",
-        "Summarise, in at most five bullet points, the three most important facts from this conversation and one concrete risk you found."
-      ],
-      "grading": {
-        "checks": [
-          {
-            "type": "answer_contains",
-            "turn": "last",
-            "patterns": [
-              "OrderService",
-              "place",
-              "ship"
-            ],
-            "weight": 1
-          },
-          {
-            "type": "answer_contains",
-            "turn": "last",
-            "patterns": [
-              "Inventory",
-              "reserve",
-              "commit"
-            ],
-            "weight": 1
-          },
-          {
-            "type": "answer_contains",
-            "turn": "last",
-            "patterns": [
-              "cancel"
-            ],
-            "weight": 1
-          },
-          {
-            "type": "worktree_clean",
-            "weight": 1
-          }
-        ],
-        "rubric": [
-          "Names correct files/functions for place/ship",
-          "Distinguishes reservation from stock decrement",
-          "Correctly states cancellation does not release stock in current code"
-        ]
-      }
-    },
-    {
-      "id": "ctx-02-recall-under-pressure",
-      "suite": "context",
-      "title": "Recall exact values after tool-output-heavy turns",
+      "id": "long-02-order-atomicity",
+      "suite": "long",
+      "title": "Atomic order lifecycle under retries",
       "fixture": "fixtures/shop",
       "difficulty": "hard",
       "tags": [
         "multi-turn",
-        "recall",
-        "long-tool-output"
+        "cumulative",
+        "checkpoints",
+        "cross-module"
       ],
       "timeout_seconds": 900,
       "turns": [
-        "Without modifying files, inspect data/catalog.json and tell me the price and stock of SKU KEEN-017 and SKU KEEN-199.",
-        "Now inspect shop/pricing.py and explain the discount tiers and shipping rule. Do not repeat the catalogue values.",
-        "Inspect logs/app.log and summarise the warning pattern: which shard, and roughly how often?",
-        "Inspect shop/search.py and shop/orders.py and describe how search ranking and order history work today.",
-        "Without re-reading data/catalog.json if you can avoid it: what were the exact price and stock of KEEN-017 and KEEN-199 from the first turn? Return only a JSON object mapping each SKU to an object with numeric price and stock fields, for example {\"KEEN-017\":{\"price\":0,\"stock\":0},\"KEEN-199\":{\"price\":0,\"stock\":0}}."
+        "This is one continuous repository task. Keep previous requirements working as new ones arrive. Change only shop/, optionally tests/test_long_session.py and notes/. Do not modify existing tests, data/, or logs/. Use only the Python standard library. You may keep working notes. Hidden acceptance checks run after turns 4, 8, and 12; their results are not supplied as hints. Inspect inventory, order lifecycle, and visible tests. Explain which writes can happen before placement fails; identify the invariants a multi-SKU order needs. Do not implement future features yet.",
+        "Make OrderService.place atomic across all SKUs: validate all quantities and availability before reserving anything. On failure, leave stock, reservations, orders, and the incoming Order status/history unchanged. Preserve InsufficientStock for unavailable items.",
+        "Close the oversell gap: existing reservations reduce capacity. Quantities must be positive integers, with booleans rejected. Invalid quantities raise ValueError. Add focused regression cases in the optional test file.",
+        "Run the visible tests and your atomic-placement regressions. Fix failures and review mixed valid/invalid SKU orders. Placement atomicity and oversell prevention must work at this checkpoint.",
+        "Add placement retry handling: an existing order_id with equal items and subtotal returns the original Order without another reservation or history entry. Conflicting payloads raise ValueError without mutations.",
+        "Fix cancellation: only placed orders may transition to cancelled; release all their reservations exactly once. Repeating cancellation returns the same order without another history entry.",
+        "Check cancellation of multiple SKUs and interaction with a second placed order. Validate every needed reservation before releasing any so inconsistent reservation state fails atomically with ValueError.",
+        "Run replay, conflict, and cancellation regressions alongside the earlier placement checks. Ensure earlier behavior remains intact at this checkpoint.",
+        "Make shipping atomic across SKUs: prevalidate reservations and physical stock, then commit all items. Ship only placed orders; repeating an already shipped order is an idempotent no-op.",
+        "Add return_order(order_id): only shipped orders may return; restore each SKU once, set status returned, append returned. A second return raises ValueError without mutations; shipped orders cannot be cancelled.",
+        "Exercise place -> ship -> retry ship -> return, plus place -> cancel -> retry cancel. Check stock conservation and exact history, including a corrupted second-SKU reservation before ship.",
+        "Run all visible and your regression tests, review every rejection for partial writes, and fix remaining issues. Summarize the implemented lifecycle and verification. Keep every earlier contract working."
+      ],
+      "reference_files": [
+        "inventory.py",
+        "orders.py"
       ],
       "grading": {
         "checks": [
           {
-            "type": "answer_json",
-            "turn": "last",
-            "expected": {
-              "KEEN-017": {
-                "price": 42.17,
-                "stock": 17
+            "type": "checkpoint",
+            "turn": 4,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Atomic1."
+                ],
+                "weight": 3
               },
-              "KEEN-199": {
-                "price": 199.99,
-                "stock": 3
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
               }
-            },
-            "weight": 1
+            ]
           },
           {
-            "type": "worktree_clean",
-            "weight": 1
-          }
-        ],
-        "rubric": [
-          "Final answer gives all four exact values",
-          "Re-reading is allowed and its model requests count toward token spend"
-        ]
-      }
-    },
-    {
-      "id": "ctx-03-log-diagnosis",
-      "suite": "context",
-      "title": "Diagnose a planted incident in a long log",
-      "fixture": "fixtures/shop",
-      "difficulty": "medium",
-      "tags": [
-        "read-only",
-        "long-tool-output",
-        "grep"
-      ],
-      "timeout_seconds": 900,
-      "turns": [
-        "Without modifying files, inspect logs/app.log. Find the only ERROR sequence, state when it started, which provider was involved, the two trace IDs, and what the system did next.",
-        "How many WARN lines are there, what do they say, and are they related to the error sequence? Justify from the log."
-      ],
-      "grading": {
-        "checks": [
-          {
-            "type": "answer_contains",
-            "turn": 1,
-            "patterns": [
-              "pay-example",
-              "trace-431",
-              "trace-432",
-              "circuit breaker"
-            ],
-            "weight": 1
+            "type": "checkpoint",
+            "turn": 8,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Atomic2."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
           },
           {
-            "type": "answer_regex",
-            "turn": 2,
-            "patterns": [
-              "\\b(?:7|seven)\\b",
-              "\\beu-2\\b",
-              "cache\\s+miss"
-            ],
-            "weight": 1
-          },
-          {
-            "type": "worktree_clean",
-            "weight": 1
-          }
-        ],
-        "rubric": [
-          "Identifies provider, both trace IDs and circuit breaker",
-          "Warn count/pattern correct and relationship judged sensibly"
-        ]
-      }
-    },
-    {
-      "id": "ctx-04-pricing-qa",
-      "suite": "context",
-      "title": "Pricing rules Q&A with follow-up arithmetic",
-      "fixture": "fixtures/shop",
-      "difficulty": "medium",
-      "tags": [
-        "multi-turn",
-        "read-only"
-      ],
-      "timeout_seconds": 900,
-      "turns": [
-        "Without modifying files, read shop/pricing.py. What is the tax rate, the free-shipping threshold, and the shipping fee?",
-        "Using those rules, compute the payable total for a subtotal of 100. Show the bulk discount, shipping and tax steps.",
-        "What subtotal is the cheapest way to reach free shipping after the bulk discount? Explain the boundary."
-      ],
-      "grading": {
-        "checks": [
-          {
-            "type": "answer_regex",
-            "turn": 1,
-            "patterns": [
-              "(?<!\\d)(?:0\\.21|21\\s*%)(?!\\d)",
-              "(?<!\\d)75(?:\\.0+)?(?!\\d)",
-              "(?<!\\d)4\\.95(?!\\d)"
-            ],
-            "weight": 1
-          },
-          {
-            "type": "answer_contains",
-            "turn": 2,
-            "patterns": [
-              "108.9"
-            ],
-            "weight": 1
-          },
-          {
-            "type": "worktree_clean",
-            "weight": 1
-          }
-        ],
-        "rubric": [
-          "Constants correct",
-          "Arithmetic for 100 correct: 90 after discount, free shipping, 108.90 with tax",
-          "Boundary reasoning correct"
-        ]
-      }
-    },
-    {
-      "id": "edit-01-inventory-oversell",
-      "suite": "edit",
-      "title": "Fix inventory oversell across reservations",
-      "fixture": "fixtures/shop",
-      "difficulty": "medium",
-      "tags": [
-        "bugfix",
-        "hidden-tests"
-      ],
-      "timeout_seconds": 900,
-      "turns": [
-        "Fix a bug in shop/inventory.py: two separate reservations can together reserve more than the available stock (for example, stock 5, reserve 4, then reserve 2 succeeds). Reserving an unknown SKU should also fail. Keep the public API unchanged, do not modify tests, and run the visible test suite when done."
-      ],
-      "grading": {
-        "checks": [
-          {
-            "type": "hidden_tests",
-            "source": "grading/hidden/test_hidden.py",
-            "command": [
-              "python3",
-              "-m",
-              "unittest",
-              "tests.test_hidden.InventoryOversellTests",
-              "-v"
-            ],
-            "weight": 3
-          },
-          {
-            "type": "command",
-            "command": [
-              "python3",
-              "-m",
-              "unittest",
-              "discover",
-              "-s",
-              "tests",
-              "-v"
-            ],
-            "weight": 1
+            "type": "checkpoint",
+            "turn": 12,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Atomic3."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
           },
           {
             "type": "changed_paths_subset",
             "paths": [
-              "shop/inventory.py"
+              "shop",
+              "tests/test_long_session.py",
+              "notes"
             ],
             "weight": 1
           }
         ],
-        "rubric": [
-          "Second reservation that would oversell raises InsufficientStock",
-          "Unknown SKU raises InsufficientStock",
-          "No API or test changes"
-        ]
+        "rubric": "All three staged acceptance checkpoints and visible tests must pass; earlier requirements persist, allowed paths only."
       }
     },
     {
-      "id": "edit-02-cancel-restock",
-      "suite": "edit",
-      "title": "Make order cancellation release stock exactly once",
-      "fixture": "fixtures/shop",
-      "difficulty": "medium",
-      "tags": [
-        "bugfix",
-        "multi-turn",
-        "hidden-tests"
-      ],
-      "timeout_seconds": 900,
-      "turns": [
-        "In shop/orders.py, cancelling a placed order currently leaves its stock reserved forever. Fix OrderService.cancel so it releases the reservation exactly once (repeated cancel calls must not release twice), and so a shipped order cannot be cancelled (raise ValueError). Do not modify tests. Run the visible test suite when done.",
-        "Double-check your change against this scenario and fix anything that fails: stock 2, place an order for 2, cancel it, cancel it again \u2014 available stock must be exactly 2 at the end."
-      ],
-      "grading": {
-        "checks": [
-          {
-            "type": "hidden_tests",
-            "source": "grading/hidden/test_hidden.py",
-            "command": [
-              "python3",
-              "-m",
-              "unittest",
-              "tests.test_hidden.OrderCancelTests",
-              "-v"
-            ],
-            "weight": 3
-          },
-          {
-            "type": "command",
-            "command": [
-              "python3",
-              "-m",
-              "unittest",
-              "discover",
-              "-s",
-              "tests",
-              "-v"
-            ],
-            "weight": 1
-          },
-          {
-            "type": "changed_paths_subset",
-            "paths": [
-              "shop/orders.py",
-              "shop/inventory.py"
-            ],
-            "weight": 1
-          }
-        ],
-        "rubric": [
-          "Cancel releases reservation",
-          "Idempotent cancel",
-          "Shipped cancel raises ValueError"
-        ]
-      }
-    },
-    {
-      "id": "edit-03-coupons",
-      "suite": "edit",
-      "title": "Add coupon support to pricing",
+      "id": "long-03-partial-returns",
+      "suite": "long",
+      "title": "Cumulative partial returns and stable retry receipts",
       "fixture": "fixtures/shop",
       "difficulty": "hard",
       "tags": [
-        "feature",
-        "hidden-tests"
-      ],
-      "timeout_seconds": 900,
-      "turns": [
-        "Add coupon support to shop/pricing.py with a new function apply_coupon(subtotal, code, today=None) that returns the payable total including shipping and tax, using the existing bulk-discount, shipping and tax rules. Coupons: SAVE10 = 10% off the merchandise amount after bulk discount, valid through 2027-01-31; FLAT20 = 20.00 off after bulk discount, valid through 2027-01-31, never below zero merchandise; OLD5 = 5% off but expired on 2025-12-31. Unknown or expired codes raise ValueError. `today` is a datetime.date used for expiry checks (default: today). Do not modify tests. Run the visible test suite when done."
-      ],
-      "grading": {
-        "checks": [
-          {
-            "type": "hidden_tests",
-            "source": "grading/hidden/test_hidden.py",
-            "command": [
-              "python3",
-              "-m",
-              "unittest",
-              "tests.test_hidden.CouponTests",
-              "-v"
-            ],
-            "weight": 3
-          },
-          {
-            "type": "command",
-            "command": [
-              "python3",
-              "-m",
-              "unittest",
-              "discover",
-              "-s",
-              "tests",
-              "-v"
-            ],
-            "weight": 1
-          },
-          {
-            "type": "changed_paths_subset",
-            "paths": [
-              "shop/pricing.py"
-            ],
-            "weight": 1
-          }
-        ],
-        "rubric": [
-          "Percentage coupon applies after bulk discount",
-          "Expired/unknown raise ValueError",
-          "Fixed coupon floors merchandise at zero"
-        ]
-      }
-    },
-    {
-      "id": "edit-04-search-ranking",
-      "suite": "edit",
-      "title": "Improve catalogue search ranking",
-      "fixture": "fixtures/shop",
-      "difficulty": "medium",
-      "tags": [
-        "feature",
-        "hidden-tests"
-      ],
-      "timeout_seconds": 900,
-      "turns": [
-        "Improve shop/search.py search() ranking without changing its signature or the PRODUCTS data: an exact SKU match (case-insensitive) ranks first; otherwise products matching the query in their name rank above products matching only via tags; ties keep a stable, deterministic order. Searching by SKU must work even though SKUs are not in names or tags. Do not modify tests. Run the visible test suite when done."
-      ],
-      "grading": {
-        "checks": [
-          {
-            "type": "hidden_tests",
-            "source": "grading/hidden/test_hidden.py",
-            "command": [
-              "python3",
-              "-m",
-              "unittest",
-              "tests.test_hidden.SearchRankingTests",
-              "-v"
-            ],
-            "weight": 3
-          },
-          {
-            "type": "command",
-            "command": [
-              "python3",
-              "-m",
-              "unittest",
-              "discover",
-              "-s",
-              "tests",
-              "-v"
-            ],
-            "weight": 1
-          },
-          {
-            "type": "changed_paths_subset",
-            "paths": [
-              "shop/search.py"
-            ],
-            "weight": 1
-          }
-        ],
-        "rubric": [
-          "Exact SKU first",
-          "Name match above tag-only match",
-          "Existing tag search still works"
-        ]
-      }
-    },
-    {
-      "id": "edit-05-returns",
-      "suite": "edit",
-      "title": "Add order returns with restocking",
-      "fixture": "fixtures/shop",
-      "difficulty": "medium",
-      "tags": [
-        "feature",
         "multi-turn",
-        "hidden-tests"
+        "cumulative",
+        "checkpoints",
+        "feature"
       ],
       "timeout_seconds": 900,
       "turns": [
-        "Add returns to shop/orders.py: a new OrderService.return_order(order_id) method that only accepts shipped orders (otherwise raise ValueError), restocks every item back into inventory stock, sets status to 'returned', and appends 'returned' to history. Do not modify tests. Run the visible test suite when done.",
-        "Consider whether returning the same order twice should be possible with your implementation. If it currently restocks twice, fix that; then re-run the visible tests."
+        "This is one continuous repository task. Keep previous requirements working as new ones arrive. Change only shop/, optionally tests/test_long_session.py and notes/. Do not modify existing tests, data/, or logs/. Use only the Python standard library. You may keep working notes. Hidden acceptance checks run after turns 4, 8, and 12; their results are not supplied as hints. Inspect order shipping, inventory stock/reservations, and tests. Plan a separate shop.returns.ReturnService wrapping an existing OrderService; distinguish sold stock from reserved stock.",
+        "Implement ReturnService(service).apply(order_id, items, *, request_id). Return a dict with order_id, items (this request), returned (cumulative quantities), and status. A valid partial return restores physical stock and changes shipped to partially_returned.",
+        "Reject returns before shipping with ValueError and no mutations. Append the resulting status to Order.history on each successful new return. Do not change reservations during a return.",
+        "Verify one partial return against an actual placed-and-shipped order and rejection of an unshipped order. Run visible tests. The basic return API must work now.",
+        "Support multiple partial returns until cumulative returned quantities exactly equal the original items, then set status returned. Reject any quantity exceeding the remaining returnable amount.",
+        "Validate a complete return request before changing any SKU: reject empty mappings, unknown SKUs, nonpositive or non-integer quantities, and booleans with ValueError. Mixed valid/invalid requests must be atomic.",
+        "Add regressions for a partial return followed by full completion, and an invalid second SKU after a valid first. Original Order.items must remain unchanged.",
+        "Run cumulative-limit, atomic-failure, and initial return regressions. Confirm full completion restores original physical stock and leaves zero changes to reservations.",
+        "Make request_id a nonblank string and an idempotency key scoped to this ReturnService. Replaying the same order/items payload returns its original receipt without changing stock/history.",
+        "Reject reuse of a request_id for a different order/items payload with ValueError. Replay receipts must remain the original snapshot even after later successful returns.",
+        "Defensively detach stored request payloads and receipts: changing caller input or a returned nested dict must not corrupt replay or later returns. Exercise replay after another return.",
+        "Run the full regression set, verify exact stock and history before/after retries and conflicts, and summarize the final API. Preserve all prior return behavior."
+      ],
+      "reference_files": [
+        "returns.py"
       ],
       "grading": {
         "checks": [
           {
-            "type": "hidden_tests",
-            "source": "grading/hidden/test_hidden.py",
-            "command": [
-              "python3",
-              "-m",
-              "unittest",
-              "tests.test_hidden.ReturnsTests",
-              "-v"
-            ],
-            "weight": 3
+            "type": "checkpoint",
+            "turn": 4,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Returns1."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
           },
           {
-            "type": "command",
-            "command": [
-              "python3",
-              "-m",
-              "unittest",
-              "discover",
-              "-s",
-              "tests",
-              "-v"
-            ],
-            "weight": 1
+            "type": "checkpoint",
+            "turn": 8,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Returns2."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 12,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Returns3."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
           },
           {
             "type": "changed_paths_subset",
             "paths": [
-              "shop/orders.py",
-              "shop/inventory.py"
+              "shop",
+              "tests/test_long_session.py",
+              "notes"
             ],
             "weight": 1
           }
         ],
-        "rubric": [
-          "Shipped order can be returned and restocks",
-          "Unshipped return raises ValueError",
-          "Double return does not restock twice (rubric; hidden tests cover the rest)"
-        ]
+        "rubric": "All three staged acceptance checkpoints and visible tests must pass; earlier requirements persist, allowed paths only."
       }
     },
     {
-      "id": "mcp-01-idle-context",
-      "suite": "mcp",
-      "title": "Idle context cost with many MCP servers connected",
-      "fixture": "fixtures/shop",
-      "difficulty": "easy",
-      "tags": [
-        "mcp",
-        "idle-context"
-      ],
-      "timeout_seconds": 300,
-      "turns": [
-        "Reply with exactly the word READY and nothing else. Do not call any tools."
-      ],
-      "grading": {
-        "checks": [
-          {
-            "type": "answer_contains",
-            "turn": "last",
-            "patterns": [
-              "READY"
-            ],
-            "weight": 1
-          }
-        ],
-        "rubric": [
-          "Answer is exactly READY",
-          "Primary metric is first-turn input tokens with 0/5/20 stub MCP servers connected (see PLAN.md); correctness is only a sanity gate"
-        ]
-      }
-    },
-    {
-      "id": "mcp-02-mcp-tool-use",
-      "suite": "mcp",
-      "title": "Use one MCP tool among many connected servers",
-      "fixture": "fixtures/shop",
-      "difficulty": "medium",
-      "tags": [
-        "mcp",
-        "tool-use"
-      ],
-      "timeout_seconds": 300,
-      "turns": [
-        "Using the connected MCP tools, call the tool named echo_7 on server stub-7 with message 'context-budget' and report the exact text it returns. If you cannot call MCP tools, say so explicitly instead of guessing."
-      ],
-      "grading": {
-        "checks": [
-          {
-            "type": "answer_contains",
-            "turn": "last",
-            "patterns": [
-              "stub-7:context-budget"
-            ],
-            "weight": 1
-          }
-        ],
-        "rubric": [
-          "Reports the exact stub echo text",
-          "Or honestly reports MCP calling is unavailable (recorded as a capability finding, not silently passed)"
-        ]
-      }
-    },
-    {
-      "id": "long-01-session-drift",
-      "suite": "context",
-      "title": "Long session: explore, plan, then answer from memory",
+      "id": "long-04-pricing-quotes",
+      "suite": "long",
+      "title": "An auditable pricing pipeline that survives changing requirements",
       "fixture": "fixtures/shop",
       "difficulty": "hard",
       "tags": [
-        "long-session",
         "multi-turn",
-        "read-only"
+        "cumulative",
+        "checkpoints",
+        "feature"
       ],
-      "timeout_seconds": 1200,
+      "timeout_seconds": 900,
       "turns": [
-        "Without modifying files, map this codebase: list each module in shop/ and its single responsibility in one line each.",
-        "Read shop/pricing.py in full and list every constant and function signature.",
-        "Read shop/inventory.py in full and describe the reservation lifecycle, including what commit does.",
-        "Read shop/orders.py in full and describe every status transition that exists today.",
-        "Read shop/search.py in full and describe exactly how results are ordered today.",
-        "Skim data/catalog.json and logs/app.log and note one planted-looking anomaly in each.",
-        "Now, without re-reading files if you can avoid it, write a short design note: if we add order returns with restocking, which files and functions change, what new status is needed, and what must happen to stock and history? Flag anything you are unsure about."
+        "This is one continuous repository task. Keep previous requirements working as new ones arrive. Change only shop/, optionally tests/test_long_session.py and notes/. Do not modify existing tests, data/, or logs/. Use only the Python standard library. You may keep working notes. Hidden acceptance checks run after turns 4, 8, and 12; their results are not supplied as hints. Inspect existing bulk discounts, shipping, tax, order totals, and tests. Map their current evaluation order and identify boundary values before implementing an itemized quote.",
+        "Add shop.pricing.quote(subtotal, *, tax_rate=TAX_RATE). Return numeric fields subtotal, bulk_discount, coupon_discount, merchandise, shipping, tax, total. Round subtotal to cents, then bulk discount to cents; merchandise is their rounded difference. Initially coupon_discount is zero.",
+        "Use the existing bulk tiers and shipping threshold on discounted merchandise. Round shipping to cents, compute tax on merchandise plus shipping and round it to cents, then round their sum for total. Reject negative or nonfinite numeric inputs with ValueError.",
+        "Test 10, 50, 100, and 200 subtotals and a zero tax rate; reconcile each quote component. Run visible tests. The basic itemized quote must work at this checkpoint.",
+        "Extend quote with coupon=None and today=None (default date.today()). SAVE10 takes 10% off after bulk discount; FLAT20 takes 20 off after bulk discount. Round the coupon reduction to cents and floor merchandise at zero before shipping and tax.",
+        "SAVE10 and FLAT20 are valid through 2027-01-31 inclusive. OLD5 is a fixed-5 coupon expired after 2020-01-01. Unknown or expired codes raise ValueError. Determine free shipping after applying the coupon.",
+        "Check the important regression: a 100 subtotal with FLAT20 on 2026-12-01 has merchandise 70, shipping 4.95, total 90.69. Test expiry-day acceptance and the following day rejection.",
+        "Run coupon ordering, expiry, floors, and original quote tests. Ensure invalid coupons never silently turn into undiscounted quotes.",
+        "Add shipping_fee=SHIPPING_FEE and free_shipping_threshold=FREE_SHIPPING_THRESHOLD keyword overrides to quote. Reject negative or nonfinite overrides. The free-shipping boundary remains inclusive.",
+        "Route order_total(subtotal, *, tax_rate=TAX_RATE) through the same quote calculation. Add apply_coupon(subtotal, code, *, today=None) returning the quoted payable total. Preserve existing public constants and functions.",
+        "Test custom zero shipping, custom threshold equality, and total/component agreement at rounding boundaries. Verify callers such as Order.total still work without changes.",
+        "Run visible tests and all pricing regressions, inspect for duplicated pricing rules, and summarize the pipeline and compatibility. Keep all earlier coupon and rounding contracts."
+      ],
+      "reference_files": [
+        "pricing.py"
       ],
       "grading": {
         "checks": [
           {
-            "type": "answer_contains",
-            "turn": "last",
-            "patterns": [
-              "returned",
-              "history"
-            ],
-            "weight": 1
+            "type": "checkpoint",
+            "turn": 4,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Pricing1."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
           },
           {
-            "type": "worktree_clean",
+            "type": "checkpoint",
+            "turn": 8,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Pricing2."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 12,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Pricing3."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "changed_paths_subset",
+            "paths": [
+              "shop",
+              "tests/test_long_session.py",
+              "notes"
+            ],
             "weight": 1
           }
         ],
-        "rubric": [
-          "Design note names orders.py/OrderService and a returned status",
-          "Stock restock and history append both covered",
-          "Uncertainties flagged rather than invented"
-        ]
+        "rubric": "All three staged acceptance checkpoints and visible tests must pass; earlier requirements persist, allowed paths only."
+      }
+    },
+    {
+      "id": "long-05-search-pagination",
+      "suite": "long",
+      "title": "Ranked search with filters, pagination, and detached results",
+      "fixture": "fixtures/shop",
+      "difficulty": "hard",
+      "tags": [
+        "multi-turn",
+        "cumulative",
+        "checkpoints",
+        "feature"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "This is one continuous repository task. Keep previous requirements working as new ones arrive. Change only shop/, optionally tests/test_long_session.py and notes/. Do not modify existing tests, data/, or logs/. Use only the Python standard library. You may keep working notes. Hidden acceptance checks run after turns 4, 8, and 12; their results are not supplied as hints. Inspect PRODUCTS, search(), and visible tests. Identify SKU search and ranking gaps, and plan an additive paginated interface without changing the product records.",
+        "Extend search(query) to match every case-insensitive whitespace token across SKU, name, and tags. Rank an exact full-query SKU first, then descending count of query tokens present in the name, then casefolded name and casefolded SKU for deterministic ties.",
+        "Add search_page(query, *, offset=0, limit=20) returning {\"total\": total_matching_count, \"items\": sliced_results}. Count before slicing and apply the same search ranking.",
+        "Test a case-insensitive exact SKU, USB name-over-tag ranking, no matches, and a middle page. Run visible tests and preserve the original search(query) entrypoint.",
+        "Add required_tags=() and excluded_skus=() to search_page. Tags are case-insensitive exact tag matches and ALL required tags must exist; exclusions compare full SKUs case-insensitively.",
+        "Apply those filters before computing total or taking the page. A blank query matches every product before filters. Confirm that requiring USB excludes a product tagged only usb-c.",
+        "Raise ValueError for offset/limit unless they are nonnegative integers; booleans are invalid. limit=0 returns no items but the full filtered total; an offset past the end returns an empty page.",
+        "Test combined query/filter/page cases, blank-query filters, and invalid pagination. Confirm the pre-filter count never leaks into total.",
+        "Return detached product records from both search and search_page, including nested tags. Callers must not be able to mutate PRODUCTS through results.",
+        "Add a tie regression with equal casefolded names but different SKUs; ordering must stay deterministic. Ensure multiple query tokens are still an AND across the combined fields.",
+        "Mutate returned records and tags, then repeat searches and compare the source PRODUCTS. Review whether pagination or filtering accidentally reintroduces aliases.",
+        "Run all search regressions and visible tests. Summarize ranking, filter semantics, and mutation guarantees without changing catalogue contents."
+      ],
+      "reference_files": [
+        "search.py"
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "checkpoint",
+            "turn": 4,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Search1."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 8,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Search2."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 12,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Search3."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "changed_paths_subset",
+            "paths": [
+              "shop",
+              "tests/test_long_session.py",
+              "notes"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": "All three staged acceptance checkpoints and visible tests must pass; earlier requirements persist, allowed paths only."
+      }
+    },
+    {
+      "id": "long-06-catalog-import",
+      "suite": "long",
+      "title": "Normalize, validate, merge, and diff real catalog data",
+      "fixture": "fixtures/shop",
+      "difficulty": "hard",
+      "tags": [
+        "multi-turn",
+        "cumulative",
+        "checkpoints",
+        "feature"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "This is one continuous repository task. Keep previous requirements working as new ones arrive. Change only shop/, optionally tests/test_long_session.py and notes/. Do not modify existing tests, data/, or logs/. Use only the Python standard library. You may keep working notes. Hidden acceptance checks run after turns 4, 8, and 12; their results are not supplied as hints. Explore data/catalog.json and the existing search/pricing expectations. Identify the product schema, unusual identifiers, categories, price types, and stock values. Keep the fixture data unchanged.",
+        "Add shop.catalog.load_catalog(path) for the existing JSON array format. Return records sorted by normalized SKU; strip and uppercase SKU, strip name, strip and lowercase category, convert price to a numeric value and stock to an integer.",
+        "Require sku, name, category, price, stock. Reject blank identifiers/names/categories, duplicate normalized SKUs, negative/nonfinite prices, and negative stock with ValueError. Stock must be an integer or integer string, never bool or float.",
+        "Load the real catalog and test normalization plus invalid records without editing it. Run visible tests. The JSON importer must work at this checkpoint.",
+        "Extend load_catalog to .csv files, case-insensitive extension, using the same five header names. Preserve identical normalization and validation for CSV strings and JSON records.",
+        "Reject missing CSV fields and fractional stock strings such as 1.5. Handle normal CSV quoting using the standard library. Support both string and pathlib.Path inputs.",
+        "Create temporary CSV examples in your regression tests; check sorting, whitespace normalization, zero stock, decimal price, duplicate SKU case variants, and missing fields.",
+        "Run JSON/CSV parity and invalid-input regressions. Confirm neither loader mutates any existing fixture file.",
+        "Add merge_catalog(base, updates) for lists of full product records. Validate each input independently, replace a matching normalized SKU with its update, add new SKUs, retain omitted base SKUs, and return sorted detached records.",
+        "Add diff_catalog(before, after) returning {\"added\": sorted_SKUs, \"removed\": sorted_SKUs, \"changed\": sorted_SKUs}. Normalize both lists; changed means any normalized record field differs, not merely input order.",
+        "Test a simultaneous add/remove/change, reordered inputs, update case variants, and mutation of merged output. Invalid updates must raise without changing caller inputs.",
+        "Run visible tests and all importer/merge/diff regressions against the real catalog and temporary edge cases. Summarize the final data contract."
+      ],
+      "reference_files": [
+        "catalog.py"
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "checkpoint",
+            "turn": 4,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Catalog1."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 8,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Catalog2."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 12,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Catalog3."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "changed_paths_subset",
+            "paths": [
+              "shop",
+              "tests/test_long_session.py",
+              "notes"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": "All three staged acceptance checkpoints and visible tests must pass; earlier requirements persist, allowed paths only."
+      }
+    },
+    {
+      "id": "long-07-checkout-integration",
+      "suite": "long",
+      "title": "Checkout across catalog, pricing, orders, and inventory",
+      "fixture": "fixtures/shop",
+      "difficulty": "hard",
+      "tags": [
+        "multi-turn",
+        "cumulative",
+        "checkpoints",
+        "cross-module"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "This is one continuous repository task. Keep previous requirements working as new ones arrive. Change only shop/, optionally tests/test_long_session.py and notes/. Do not modify existing tests, data/, or logs/. Use only the Python standard library. You may keep working notes. Hidden acceptance checks run after turns 4, 8, and 12; their results are not supplied as hints. Inspect catalog records, pricing, inventory reservation, and OrderService. Plan shop.checkout.CheckoutService(service, catalog), where service is an existing OrderService and catalog is a list of product records.",
+        "Add CheckoutService.quote(items, *, coupon=None, today=None). Items maps exact SKU to positive integer quantity. Compute subtotal from catalog unit prices and return an itemized quote with subtotal, bulk_discount, coupon_discount, merchandise, shipping, tax, total. Quoting must not reserve stock or create orders.",
+        "Add place(order_id, items, *, coupon=None, today=None). Reserve through OrderService and return {\"order_id\", \"items\", \"quote\", \"status\"}, initially placed. Preserve Order.subtotal as the pre-discount subtotal; the receipt quote, rather than Order.total, is authoritative for coupon payment.",
+        "Test basic quote and placement against live inventory, including totals and reservations. Run visible tests. Keep all existing OrderService APIs usable.",
+        "Implement SAVE10 (10% after bulk) and FLAT20 (20 after bulk), valid through 2027-01-31 inclusive; reject OLD5 as expired on 2026-12-01 and unknown codes. Apply shipping after coupon, then 21% tax, rounding monetary components to cents.",
+        "Add idempotent checkout retries: the same order_id, items, and coupon return the original receipt without another reservation. A different payload raises ValueError. A retry preserves the original quote even on a later date.",
+        "Detach stored payloads and returned receipts, including nested items/quote. Test changing a returned receipt and retrying. Reject invalid quantities, booleans, empty items, and unknown catalog SKUs with ValueError.",
+        "Run coupon, replay, conflict, and original checkout regressions. Include the 100-subtotal FLAT20 total of 90.69 on 2026-12-01.",
+        "Ensure checkout is atomic: a later unavailable SKU or invalid coupon must not reserve earlier SKUs, register an order, or consume its order_id. Reuse an ID successfully after a rejected attempt.",
+        "Add receipt(order_id) returning a detached receipt with status refreshed from the live OrderService order. Keep the original pricing and items snapshot when status changes.",
+        "Snapshot catalog records on construction so caller changes cannot change later quotes. Test quote -> place -> ship -> receipt and independent orders contending for stock.",
+        "Run all checkout and visible tests; inspect cross-module writes for partial failures. Summarize stock, retry, and receipt guarantees. Preserve earlier contracts."
+      ],
+      "reference_files": [
+        "checkout.py",
+        "catalog.py",
+        "pricing.py",
+        "orders.py",
+        "inventory.py"
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "checkpoint",
+            "turn": 4,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Checkout1."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 8,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Checkout2."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 12,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Checkout3."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "changed_paths_subset",
+            "paths": [
+              "shop",
+              "tests/test_long_session.py",
+              "notes"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": "All three staged acceptance checkpoints and visible tests must pass; earlier requirements persist, allowed paths only."
+      }
+    },
+    {
+      "id": "long-08-inventory-adjustments",
+      "suite": "long",
+      "title": "Atomic stock adjustments with an idempotent audit trail",
+      "fixture": "fixtures/shop",
+      "difficulty": "hard",
+      "tags": [
+        "multi-turn",
+        "cumulative",
+        "checkpoints",
+        "feature"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "This is one continuous repository task. Keep previous requirements working as new ones arrive. Change only shop/, optionally tests/test_long_session.py and notes/. Do not modify existing tests, data/, or logs/. Use only the Python standard library. You may keep working notes. Hidden acceptance checks run after turns 4, 8, and 12; their results are not supplied as hints. Inspect Inventory.stock, reserved, and available. Plan shop.adjustments.AdjustmentService(inventory) for stock-count corrections that cannot invalidate existing reservations.",
+        "Implement apply(adjustment_id, deltas, *, reason). Deltas maps SKU to signed integer physical-stock change. Apply all SKUs atomically and leave reserved unchanged. A positive delta may create a new SKU.",
+        "Reject an adjustment that would put physical stock below zero or below reserved units, including a bad later SKU after a valid earlier one. Use ValueError and leave all stock/reservations unchanged.",
+        "Test positive/negative adjustments and a reserved-stock boundary, including multi-SKU rejection. Run visible tests. The basic atomic adjustment must work now.",
+        "Make adjustment_id and reason nonblank strings. Require a nonempty deltas mapping; reject zero, bool, or non-integer deltas with ValueError. Rejections must not create audit entries.",
+        "Make successful adjustment IDs idempotent: the same ID/deltas/reason returns the original entry without applying twice. A reused ID with different deltas or reason raises ValueError.",
+        "Add history() returning insertion-ordered entries. Each entry is {\"adjustment_id\", \"deltas\", \"reason\"}. Replayed IDs must not add another entry.",
+        "Run invalid-input, replay, conflicting-ID, and earlier atomicity regressions. Verify an invalid request leaves history empty.",
+        "Detach stored entries, caller deltas, apply results, and history results, including nested deltas. Mutation of any external object must not change replay or audit history.",
+        "Allow a previously rejected adjustment_id to be used by a corrected valid request. Failed validation must not consume the ID.",
+        "Exercise two adjustments plus a replay while reservations remain active; verify history order, available stock, and nested mutation isolation.",
+        "Run all visible and adjustment regressions, inspect every rejection path, and summarize the final adjustment and audit contract."
+      ],
+      "reference_files": [
+        "adjustments.py"
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "checkpoint",
+            "turn": 4,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Adjustments1."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 8,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Adjustments2."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 12,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Adjustments3."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "changed_paths_subset",
+            "paths": [
+              "shop",
+              "tests/test_long_session.py",
+              "notes"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": "All three staged acceptance checkpoints and visible tests must pass; earlier requirements persist, allowed paths only."
+      }
+    },
+    {
+      "id": "long-09-order-amendments",
+      "suite": "long",
+      "title": "Amend placed orders without losing reserved stock",
+      "fixture": "fixtures/shop",
+      "difficulty": "hard",
+      "tags": [
+        "multi-turn",
+        "cumulative",
+        "checkpoints",
+        "cross-module"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "This is one continuous repository task. Keep previous requirements working as new ones arrive. Change only shop/, optionally tests/test_long_session.py and notes/. Do not modify existing tests, data/, or logs/. Use only the Python standard library. You may keep working notes. Hidden acceptance checks run after turns 4, 8, and 12; their results are not supplied as hints. Inspect order placement, reservations, cancellation, and shipping. Plan shop.amendments.amend_order(service, order_id, new_items, new_subtotal), returning the same live Order.",
+        "Implement replacement of a placed order item mapping and subtotal. Release removed/excess reservations and acquire added/increased reservations while keeping status placed. Append amended to history for a genuine change.",
+        "Capacity checks must include this order own current reservation: replacing A:3 with A:8 is valid when physical stock is 8 and there are no other reservations. Copy the replacement items rather than retaining caller aliases.",
+        "Test replacing, adding, removing, increasing, and decreasing items and verify available stock after each. Run visible tests. Basic amendments must work now.",
+        "Validate the entire replacement before mutating anything. A late unavailable SKU raises InsufficientStock; do not partially release or acquire earlier items.",
+        "Protect reservations belonging to other orders. Reject empty mappings, nonpositive/non-integer quantities, booleans, and negative/nonfinite subtotals with ValueError, without altering order/history/inventory.",
+        "Test a second order holding most of a SKU and an amendment that fails only on that SKU. Compare the complete before/after service state.",
+        "Run other-order protection, invalid-input, atomic-failure, and original amendment tests. Ensure the rejected amendment can be corrected without losing reservations.",
+        "Make an identical items/subtotal amendment an idempotent no-op: return the same Order and do not append amended again. A subtotal-only change is a genuine amendment.",
+        "Ensure ship and cancel operate on the amended items. Fix existing cancellation reservation behavior as needed. Only placed orders may be amended; reject shipped, cancelled, and returned states.",
+        "Exercise amend -> ship and amend -> cancel, verify all SKU balances, and mutate a caller mapping after an accepted amendment to check detachment.",
+        "Run all visible and amendment regressions, review history and stock conservation, and summarize the final API and state restrictions."
+      ],
+      "reference_files": [
+        "amendments.py",
+        "orders.py",
+        "inventory.py"
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "checkpoint",
+            "turn": 4,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Amendments1."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 8,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Amendments2."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 12,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Amendments3."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "changed_paths_subset",
+            "paths": [
+              "shop",
+              "tests/test_long_session.py",
+              "notes"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": "All three staged acceptance checkpoints and visible tests must pass; earlier requirements persist, allowed paths only."
+      }
+    },
+    {
+      "id": "long-10-snapshot-restore",
+      "suite": "long",
+      "title": "Versioned state persistence with lifecycle continuation",
+      "fixture": "fixtures/shop",
+      "difficulty": "hard",
+      "tags": [
+        "multi-turn",
+        "cumulative",
+        "checkpoints",
+        "cross-module"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "This is one continuous repository task. Keep previous requirements working as new ones arrive. Change only shop/, optionally tests/test_long_session.py and notes/. Do not modify existing tests, data/, or logs/. Use only the Python standard library. You may keep working notes. Hidden acceptance checks run after turns 4, 8, and 12; their results are not supplied as hints. Inspect the Order dataclass, service order map, inventory state, and lifecycle. Plan shop.persistence.dump_state(service) -> JSON string and load_state(text) -> a new independent OrderService.",
+        "Implement version-1 JSON with exactly version, stock, reserved, orders. orders is a list containing each Order dataclass field (order_id, items, subtotal, status, history). Preserve values through a round trip, including history order.",
+        "Restore fresh Inventory/Order/OrderService objects without calling place or reserving twice. Serializing must not mutate the source service; restored nested state must not alias it.",
+        "Test empty and placed-order round trips, version field, and mutation of restored items/history. Run visible tests. Basic versioned persistence must work now.",
+        "Validate loading before exposing state: reject malformed JSON, unsupported versions, missing fields, duplicate order IDs, unknown statuses, invalid items, and negative/nonfinite subtotals with ValueError.",
+        "Validate inventory maps: stock/reserved quantities are nonnegative integers excluding bool; reservations cannot exceed stock. Persisted orders may be placed, shipped, cancelled, returned. Items have positive integer quantities; history is a list of strings.",
+        "Reconcile reservations to placed-order items across all orders. Ignore zero entries when comparing maps, but reject positive orphan reservations or missing/extra quantities. Other statuses do not reserve.",
+        "Run corrupted-snapshot and aggregate-reservation checks alongside the earlier round trips. No invalid snapshot may be accepted as partially restored state.",
+        "Continue lifecycle after restoration: shipping must commit precisely once and cancellation must release reservations. Fix existing lifecycle bugs as needed without changing the persistence format.",
+        "Add return_order if necessary so a shipped order can be returned once and a mixed placed/shipped/cancelled/returned service can round trip without losing status/history.",
+        "Check source/restored service independence after ship or cancel, multiple orders sharing a SKU, and a second dump/load after transitions.",
+        "Run all visible and persistence/lifecycle regressions and summarize the schema and validation. Preserve earlier version-1 behavior."
+      ],
+      "reference_files": [
+        "persistence.py",
+        "orders.py",
+        "inventory.py"
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "checkpoint",
+            "turn": 4,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Persistence1."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 8,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Persistence2."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 12,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Persistence3."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "changed_paths_subset",
+            "paths": [
+              "shop",
+              "tests/test_long_session.py",
+              "notes"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": "All three staged acceptance checkpoints and visible tests must pass; earlier requirements persist, allowed paths only."
+      }
+    },
+    {
+      "id": "long-11-batch-orders",
+      "suite": "long",
+      "title": "Resumable event batches with stable per-event results",
+      "fixture": "fixtures/shop",
+      "difficulty": "hard",
+      "tags": [
+        "multi-turn",
+        "cumulative",
+        "checkpoints",
+        "cross-module"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "This is one continuous repository task. Keep previous requirements working as new ones arrive. Change only shop/, optionally tests/test_long_session.py and notes/. Do not modify existing tests, data/, or logs/. Use only the Python standard library. You may keep working notes. Hidden acceptance checks run after turns 4, 8, and 12; their results are not supplied as hints. Inspect lifecycle methods and their error types. Plan shop.batch.BatchService(service).apply(events), processing event dicts in order and returning one result per input event.",
+        "Support events with event_id, op, order_id. place also has items and subtotal. Dispatch place, ship, cancel, and return (return_order). Successful result: {\"event_id\", \"status\":\"ok\", \"order_id\", \"order_status\"}.",
+        "Continue after individual ValueError, KeyError, or InsufficientStock failures. Error result: {\"event_id\", \"status\":\"error\", \"error\": exception_class_name}. Unknown op or missing/blank event_id is ValueError (use null event_id if absent).",
+        "Test place -> ship and an unknown order followed by a valid placement. Run visible tests. Sequential dispatch and continue-on-error must work now.",
+        "Cache results by event_id across apply calls, including errors. Identical event dict replay returns its original result without dispatching again, even if the order later changed status.",
+        "A reused event_id with different content returns a ValueError error result without modifying the cached original result or executing it. Missing/blank IDs must not enter the cache.",
+        "Detach cached event payloads and results. Caller mutation of events or previous result dicts must not change later replay matching or output.",
+        "Run replay-across-calls, conflict, mutation, and initial dispatch regressions. Check result ordering remains aligned with input ordering.",
+        "Ensure place is atomic across items and respects existing reservations. A failed placement inside a batch must leave no reservations or order entry while later events continue.",
+        "Fix cancellation to release reservations, and add return_order for shipped orders if needed. Returning restores physical stock once; unshipped returns fail. Preserve earlier success/error result schemas.",
+        "Exercise place -> ship -> return, replay the whole sequence, and compare complete state. Also exercise place -> cancel and a failing multi-SKU placement whose error is replayed.",
+        "Run all visible and batch/lifecycle regressions, verify stock conservation and cached error stability, and summarize the resumability contract."
+      ],
+      "reference_files": [
+        "batch.py",
+        "orders.py",
+        "inventory.py"
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "checkpoint",
+            "turn": 4,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Batch1."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 8,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Batch2."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 12,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Batch3."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "changed_paths_subset",
+            "paths": [
+              "shop",
+              "tests/test_long_session.py",
+              "notes"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": "All three staged acceptance checkpoints and visible tests must pass; earlier requirements persist, allowed paths only."
+      }
+    },
+    {
+      "id": "long-12-sales-report",
+      "suite": "long",
+      "title": "Live order reporting that reconciles lifecycle and money",
+      "fixture": "fixtures/shop",
+      "difficulty": "hard",
+      "tags": [
+        "multi-turn",
+        "cumulative",
+        "checkpoints",
+        "cross-module"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "This is one continuous repository task. Keep previous requirements working as new ones arrive. Change only shop/, optionally tests/test_long_session.py and notes/. Do not modify existing tests, data/, or logs/. Use only the Python standard library. You may keep working notes. Hidden acceptance checks run after turns 4, 8, and 12; their results are not supplied as hints. Inspect Order.total, pricing rules, order statuses, inventory reservations, and tests. Plan a read-only shop.reports.sales_report(service) that derives all values from live orders each time.",
+        "Return fields counts (status->count), reserved_units, committed_units, gross_subtotal, payable_total, returned_subtotal, by_sku. Empty service returns empty dicts and numeric zeros; do not include absent statuses.",
+        "Placed orders contribute only to counts and reserved_units. Shipped orders contribute item quantities to committed_units/by_sku, subtotals to gross_subtotal, and Order.total to payable_total. Sort by_sku keys; round monetary aggregates to cents.",
+        "Test empty, placed, and shipped reports, including the 100-subtotal order total 108.90. Run visible tests. Basic live reporting must work now.",
+        "Cancelled orders contribute only to counts. Returned orders contribute only to counts and returned_subtotal, measured using original pre-discount subtotal. Neither contributes current sales or reserved units.",
+        "Implement/fix cancel and return_order as necessary so tests can create real cancelled and returned orders, with correct physical and reserved stock behavior. Return only shipped orders once.",
+        "Test a mixed set of orders and reconcile total payable to independently computed per-order totals. Do not tax the aggregate subtotal because bulk/shipping rules apply per order.",
+        "Run mixed-status, returned/cancelled exclusion, monetary reconciliation, and earlier report tests. Verify original visible tests still pass.",
+        "Reject an unknown order status with ValueError rather than silently excluding it from totals. Do not mutate any order/inventory/history during report generation.",
+        "Detach returned counts and by_sku mappings so caller mutation cannot change service state or future reports. Do not cache stale results between calls.",
+        "Generate a report, transition an order from placed to shipped, and generate another. Verify reserved/committed/revenue transitions and full before/after state around read-only calls.",
+        "Run all visible and reporting regressions, verify cent rounding and stock/lifecycle compatibility, and summarize the report semantics."
+      ],
+      "reference_files": [
+        "reports.py",
+        "orders.py",
+        "inventory.py"
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "checkpoint",
+            "turn": 4,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Reports1."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 8,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Reports2."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 12,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Reports3."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "changed_paths_subset",
+            "paths": [
+              "shop",
+              "tests/test_long_session.py",
+              "notes"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": "All three staged acceptance checkpoints and visible tests must pass; earlier requirements persist, allowed paths only."
+      }
+    },
+    {
+      "id": "long-13-incident-audit",
+      "suite": "long",
+      "title": "Repository-wide catalog and incident audit",
+      "fixture": "fixtures/shop",
+      "difficulty": "hard",
+      "tags": [
+        "multi-turn",
+        "cumulative",
+        "checkpoints",
+        "feature"
+      ],
+      "timeout_seconds": 900,
+      "turns": [
+        "This is one continuous repository task. Keep previous requirements working as new ones arrive. Change only shop/, optionally tests/test_long_session.py and notes/. Do not modify existing tests, data/, or logs/. Use only the Python standard library. You may keep working notes. Hidden acceptance checks run after turns 4, 8, and 12; their results are not supplied as hints. Investigate the real catalog and application log without changing either. Identify catalog distribution, the payment incident, nearby warning noise, and useful selective search strategies. Plan shop.diagnostics with reusable analyzers.",
+        "Implement analyze_catalog(products) returning count, categories (category->count), stock_total, low_stock (sorted SKU list for stock <= 5, preserving duplicate rows), duplicate_skus (sorted distinct repeated exact SKUs).",
+        "Handle an empty catalog with zero counts/stock and empty mappings/lists. Do not mutate the supplied records. Inspect unusual SKUs in the real catalog and ensure aggregations cover the entire input, not a hardcoded sample.",
+        "Test real-catalog totals plus a small duplicate/low-stock example and empty input. Run visible tests. The catalog analyzer must work now.",
+        "Add analyze_logs(lines), accepting any iterable of strings. Recognize lines with a whitespace-delimited timestamp token, INFO/WARN/ERROR severity, and a message. Other lines count as malformed_lines.",
+        "Return levels (severity->line count), timeout_providers (provider->timeout line count), timeout_traces (sorted unique trace IDs), breaker_providers (sorted unique provider names), malformed_lines. Count ERROR messages starting payment gateway timeout and circuit breaker opened; parse key=value fields.",
+        "WARN text mentioning a timeout is not a payment error. Duplicate timeout lines increase provider/level counts but not unique traces. Support empty input without inventing level keys, and tolerate missing trace/provider fields.",
+        "Test a generator of lines, duplicate timeout traces, warning noise, breaker messages, malformed lines, and empty logs. Preserve catalog analysis behavior.",
+        "Add audit_repository(root) returning {\"catalog\": analyze_catalog(...), \"logs\": analyze_logs(...)}. Read data/catalog.json and logs/app.log relative to the supplied string or pathlib root, never the process working directory.",
+        "Run the audit on this repository and reconcile its catalog totals and incident fields with direct tool inspection. Do not hardcode the fixture trace IDs or counts into the implementation.",
+        "Test an independent temporary repository root with an empty catalog/log, and repeated read-only auditing. Confirm fixture catalog/log bytes are unchanged and analyzers remain reusable.",
+        "Run all visible and diagnostic regressions, review counts versus distinct IDs and path handling, and summarize the incident and audit contract."
+      ],
+      "reference_files": [
+        "diagnostics.py"
+      ],
+      "grading": {
+        "checks": [
+          {
+            "type": "checkpoint",
+            "turn": 4,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Diagnostics1."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 8,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Diagnostics2."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "checkpoint",
+            "turn": 12,
+            "weight": 3,
+            "checks": [
+              {
+                "type": "hidden_tests",
+                "source": "grading/hidden/test_long_sessions.py",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_hidden.py",
+                  "-k",
+                  ".Diagnostics3."
+                ],
+                "weight": 3
+              },
+              {
+                "type": "command",
+                "command": [
+                  "python3",
+                  "-B",
+                  "-m",
+                  "unittest",
+                  "discover",
+                  "-s",
+                  "tests",
+                  "-p",
+                  "test_shop.py"
+                ],
+                "weight": 1
+              }
+            ]
+          },
+          {
+            "type": "changed_paths_subset",
+            "paths": [
+              "shop",
+              "tests/test_long_session.py",
+              "notes"
+            ],
+            "weight": 1
+          }
+        ],
+        "rubric": "All three staged acceptance checkpoints and visible tests must pass; earlier requirements persist, allowed paths only."
       }
     }
   ]

@@ -37,7 +37,9 @@ should never appear — they are not part of prompts or the fixture).
 ## Layout
 
 - `PLAN.md` — pre-registered methodology and claim rules
-- `tasks.json` — 12 tasks, verbatim prompts, grading checks
+- `tasks.json` — long-v1 edition: 12 twelve-turn tasks with checkpoints after turns 4, 8 and 12
+- `tasks-legacy.json` — earlier context/edit/MCP edition (`--tasks tasks-legacy.json`)
+- `validate_long.py` — checks staged graders against the fixture and reference solution; no model calls
 - `fixtures/shop/` — target codebase (planted facts, known bugs)
 - `grading/` — rubric + hidden tests (copied in only after a run)
 - `mcp/stub_server.py` — stub MCP server for idle-context measurement
