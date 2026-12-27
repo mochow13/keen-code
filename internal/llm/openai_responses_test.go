@@ -842,7 +842,7 @@ func TestToOpenAIResponseInput_RendersTurnMemoryForAssistant(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal input: %v", err)
 	}
-	if !strings.Contains(string(body), `\"command\":\"go test ./...\"`) || !strings.Contains(string(body), `\"exit_code\":1`) || strings.Contains(string(body), "failed_command") || strings.Contains(string(body), "Tool memory:") {
+	if !strings.Contains(string(body), `\"command\":\"go test ./...\"`) || !strings.Contains(string(body), `Exit 1; output omitted to save context.`) || strings.Contains(string(body), "failed_command") || strings.Contains(string(body), "Tool memory:") {
 		t.Fatalf("expected command input and compact Responses result, got %s", string(body))
 	}
 }

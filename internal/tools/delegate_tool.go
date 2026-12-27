@@ -47,7 +47,7 @@ func (t *DelegateTool) Name() string {
 }
 
 func (t *DelegateTool) Description() string {
-	return "Delegate up to 10 bounded tasks to named subagents and run them in parallel. Provide clear instructions and relevant paths for each task. Use a single-item tasks array when only one delegation is needed."
+	return "Run up to 10 bounded tasks in parallel on named subagents. Give each task clear instructions and relevant paths."
 }
 
 func (t *DelegateTool) InputSchema() map[string]any {
@@ -57,7 +57,7 @@ func (t *DelegateTool) InputSchema() map[string]any {
 		"properties": map[string]any{
 			"tasks": map[string]any{
 				"type":        "array",
-				"description": "One to 10 independent tasks to run in parallel.",
+				"description": "Independent tasks to run in parallel.",
 				"minItems":    1,
 				"maxItems":    maxDelegateTasks,
 				"items": map[string]any{
@@ -67,11 +67,11 @@ func (t *DelegateTool) InputSchema() map[string]any {
 						"agent": map[string]any{
 							"type":        "string",
 							"enum":        append([]string(nil), t.namedAgents...),
-							"description": "Name of the subagent profile to run. Use only one of the listed profile names; skills are not subagents.",
+							"description": "Subagent profile name; skills are not subagents.",
 						},
 						"task": map[string]any{
 							"type":        "string",
-							"description": "Bounded task for the subagent. Include relevant directories or file paths when possible.",
+							"description": "Bounded task, with relevant paths.",
 						},
 					},
 				},

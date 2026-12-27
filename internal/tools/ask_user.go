@@ -35,7 +35,7 @@ func NewAskUserTool(requester AskUserRequester) *AskUserTool {
 func (t *AskUserTool) Name() string { return AskUserToolName }
 
 func (t *AskUserTool) Description() string {
-	return "Ask the interactive user one or more clarification questions. The first option for each question is your recommendation and is preselected. Use only when user interaction is available."
+	return "Ask the user one or more clarification questions. The first option of each is your recommendation and is preselected."
 }
 
 func (t *AskUserTool) InputSchema() map[string]any {

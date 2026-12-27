@@ -29,9 +29,7 @@ func (t *WriteFileTool) Name() string {
 }
 
 func (t *WriteFileTool) Description() string {
-	return `Write content to a file, creating parent directories if needed. An existing file is fully overwritten.
-
-Use it to create files or replace their whole content. For targeted changes to an existing file, use edit_file.`
+	return `Create a file or fully overwrite it, creating parent directories. For targeted changes, use edit_file.`
 }
 
 func (t *WriteFileTool) InputSchema() map[string]any {
@@ -40,11 +38,11 @@ func (t *WriteFileTool) InputSchema() map[string]any {
 		"properties": map[string]any{
 			"path": map[string]any{
 				"type":        "string",
-				"description": "Absolute or relative path to the file to write",
+				"description": "File path",
 			},
 			"content": map[string]any{
 				"type":        "string",
-				"description": "Content to write to the file",
+				"description": "Full file content",
 			},
 		},
 		"required":             []string{"path", "content"},

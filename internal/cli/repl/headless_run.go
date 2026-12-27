@@ -394,9 +394,9 @@ func headlessToolHistory(flag string, globalCfg *config.GlobalConfig) (bool, err
 		mode = globalCfg.ToolHistory
 	}
 	switch mode {
-	case "", config.ToolHistoryNone:
+	case config.ToolHistoryNone:
 		return false, nil
-	case config.ToolHistoryFull:
+	case "", config.ToolHistoryFull:
 		return true, nil
 	}
 	return false, fmt.Errorf("unsupported tool history %q: use %s or %s", mode, config.ToolHistoryFull, config.ToolHistoryNone)

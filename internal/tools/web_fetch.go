@@ -41,10 +41,7 @@ func (t *WebFetchTool) Name() string {
 }
 
 func (t *WebFetchTool) Description() string {
-	return `Fetch a URL and return its content as text: HTML is converted to Markdown, and other types (JSON, plain text, XML) are returned as-is.
-
-- JavaScript-rendered pages return only the pre-JS skeleton. Auth-gated pages return a redirect or login page.
-- A result over 16 KB is cut to a preview whose omitted-output marker gives the path of the saved full result. Inspect that file with grep, or read_file with offset and limit.`
+	return `Fetch a URL as text; HTML is converted to Markdown. JavaScript-rendered pages return only the pre-JS skeleton; auth-gated pages return a login or redirect page. A result over 16 KB is cut to a preview; the marker gives the saved full result's path.`
 }
 
 func (t *WebFetchTool) InputSchema() map[string]any {

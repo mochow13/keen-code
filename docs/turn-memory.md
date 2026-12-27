@@ -25,7 +25,7 @@ Keen separates the active tool loop from the conversation history used for later
 ## Tool Output History
 
 > [!IMPORTANT]
-> **Need the model to retain exact tool results while you explore or ideate?** Run `/tool-history full`. Tool results from turns that start after this command are retained in cross-turn model history. Run `/tool-history none` to return to the compact default; this also strips retained results and replay records from earlier turns in the current session's history. Use `/tool-history` to show the current setting. The setting is saved as `tool_history` in `~/.keen/configs.json`, and `keen run --tool-history full|none` overrides it for one headless run.
+> **Need the model to retain exact tool results while you explore or ideate?** Run `/tool-history full`. Tool results from turns that start after this command are retained in cross-turn model history. Run `/tool-history none` to return to the compact default; this also strips retained results and replay records from earlier turns in the current session's history. Use `/tool-history` to show the current setting. The setting is saved as `tool_history` in `~/.keen/configs.json`, and `keen run --tool-history full|none` overrides it for one headless run. Headless runs default to `full` when neither the flag nor the setting is given.
 
 `none` is the session default. Enabling `full` applies only to future turns and cannot recover outputs that were already omitted. Switching to `none` also removes retained outputs and replay records from earlier turns in the current in-memory history (`ask_user` answers are kept); this is not written back to the saved session.
 

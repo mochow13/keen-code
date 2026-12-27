@@ -29,11 +29,7 @@ func (t *GlobTool) Name() string {
 }
 
 func (t *GlobTool) Description() string {
-	return `Find files matching a glob pattern.
-
-- Use it first when you do not know the exact path. Try several likely patterns in parallel, from specific roots.
-- Results stop at 200 files.
-- When a "Paths under <dir>" line leads the result, the listed paths are relative to that directory.`
+	return `Find files matching a glob pattern ('**/' matches recursively). Results stop at 200 files. A leading "Paths under <dir>" line means paths are relative to it.`
 }
 
 func (t *GlobTool) InputSchema() map[string]any {
@@ -42,11 +38,11 @@ func (t *GlobTool) InputSchema() map[string]any {
 		"properties": map[string]any{
 			"pattern": map[string]any{
 				"type":        "string",
-				"description": "Glob pattern, e.g. '*.go', '**/*.md', 'src/**/*_test.go'; '**/' matches recursively",
+				"description": "Glob pattern, e.g. 'src/**/*_test.go'",
 			},
 			"path": map[string]any{
 				"type":        "string",
-				"description": "Optional base directory (defaults to the working directory)",
+				"description": "Base directory (default: working directory)",
 			},
 		},
 		"required":             []string{"pattern"},

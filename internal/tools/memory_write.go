@@ -34,13 +34,11 @@ func NewMemoryTool(guard *filesystem.Guard, workingDir string, diffEmitter DiffE
 func (t *MemoryTool) Name() string { return MemoryToolName }
 
 func (t *MemoryTool) Description() string {
-	return `Add, update, or remove a persistent memory entry, loaded into the system prompt of future sessions. A successful write does not appear in the current prompt; do not repeat it.
+	return `Add, update, or remove a persistent memory entry, loaded into future sessions' system prompts (not the current one).
 
-Scopes: "global" for how the user works across projects; "project" for this repository. add puts content under a "## section" heading (created if missing); update replaces old_content (exact text, matching once) with content, also to merge entries; remove deletes old_content.
+Scopes: "global" for how the user works anywhere; "project" for this repository. add puts content under a "## section" (created if missing); update replaces old_content (exact, matching once); remove deletes it.
 
-Save user corrections and stated preferences right away, plus what the code cannot tell you: build or test commands, environment traps, approaches the user confirmed. Do not save what the repo already records, task-only details, guesses, secrets, large logs, or copied tool or web output.
-
-Keep entries concise Markdown; update rather than add near-duplicates. Near a scope's size cap, merge and prune. Edit memory only with this tool, not bash.`
+Save user corrections, stated preferences, and facts the code cannot tell you (build commands, environment traps). Do not save what the repo records, task-only details, secrets, or tool output. Update rather than duplicate; near the size cap, merge and prune. Never edit memory files directly.`
 }
 
 func (t *MemoryTool) InputSchema() map[string]any {

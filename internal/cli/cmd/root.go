@@ -216,7 +216,7 @@ func newRunCommand() *cobra.Command {
 	runCmd.Flags().StringVar(&providerID, "provider", "", "provider to use for this run")
 	runCmd.Flags().StringVar(&modelID, "model", "", "model to use for this run")
 	runCmd.Flags().StringVar(&completionSignal, "completion-signal", "", "if set, exit 2 unless the response contains this string")
-	runCmd.Flags().StringVar(&toolHistory, "tool-history", "", "tool output retention between turns: full or none (default: configured value, else none)")
+	runCmd.Flags().StringVar(&toolHistory, "tool-history", "", "tool output retention between turns: full or none (default: configured value, else full)")
 	return runCmd
 }
 

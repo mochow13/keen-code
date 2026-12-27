@@ -48,9 +48,10 @@ func TestHistoricalToolResultRetainsOnlyCompactOutcome(t *testing.T) {
 		activity core.HistoricalToolActivity
 		want     string
 	}{
-		{core.HistoricalToolActivity{Status: "success"}, `{"status":"success"}`},
-		{core.HistoricalToolActivity{Status: "error"}, `{"status":"error"}`},
-		{core.HistoricalToolActivity{Status: "success", ExitCode: &exitCode}, `{"status":"success","exit_code":1}`},
+		{core.HistoricalToolActivity{Status: "success"}, "Succeeded; output omitted to save context."},
+		{core.HistoricalToolActivity{Status: "error"}, "Failed; output omitted to save context."},
+		{core.HistoricalToolActivity{Status: "success", ExitCode: &exitCode}, "Exit 1; output omitted to save context."},
+		{core.HistoricalToolActivity{Status: "error", ExitCode: &exitCode}, "Failed (exit 1); output omitted to save context."},
 	} {
 		if got := history.ToolResult(tt.activity); got != tt.want {
 			t.Fatalf("unexpected result: want %q, got %q", tt.want, got)

@@ -36,14 +36,11 @@ func (t *ReadFileTool) Name() string {
 }
 
 func (t *ReadFileTool) Description() string {
-	return `Read a UTF-8 text file.
+	return `Read a UTF-8 text file: at most 1000 lines or 32 KB per call.
 
-Each call returns at most 1000 lines or 32 KB, whichever comes first.
-
-- Retrieve surgically. For large files, logs, and data files, grep for the lines you need, then read only that range with offset and limit. Do not read a whole large file to skim or summarize it.
-- Use glob when you are unsure of the path. Read several known files in parallel.
-- If the result ends with a truncation note, continue from the offset it gives only when you need the rest.
-- Every line is prefixed "N|" with its 1-based line number; never copy the prefix into file content. Lines over 1000 characters are shortened for display.
+- For large files and logs, grep first and read only the matching range with offset and limit.
+- Lines are prefixed "N|" (1-based); never copy the prefix into file content. Lines over 1000 characters are shortened.
+- A truncation note gives the offset to continue from.
 - Binary files, invalid UTF-8, and files over 25 MB are rejected.`
 }
 
@@ -53,15 +50,15 @@ func (t *ReadFileTool) InputSchema() map[string]any {
 		"properties": map[string]any{
 			"path": map[string]any{
 				"type":        "string",
-				"description": "Absolute or relative path to the file to read",
+				"description": "File path",
 			},
 			"offset": map[string]any{
 				"type":        "integer",
-				"description": "Optional 1-based line number to start from (defaults to 1)",
+				"description": "1-based start line (default 1)",
 			},
 			"limit": map[string]any{
 				"type":        "integer",
-				"description": "Optional maximum number of lines to return (defaults to 1000)",
+				"description": "Max lines to return (default 1000)",
 			},
 		},
 		"required":             []string{"path"},

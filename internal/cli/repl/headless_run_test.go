@@ -660,6 +660,7 @@ func TestRunHeadless_RequestUsagePreservesAllRequests(t *testing.T) {
 
 func TestHeadlessToolHistory(t *testing.T) {
 	full := &config.GlobalConfig{ToolHistory: config.ToolHistoryFull}
+	none := &config.GlobalConfig{ToolHistory: config.ToolHistoryNone}
 	tests := []struct {
 		name    string
 		flag    string
@@ -667,10 +668,11 @@ func TestHeadlessToolHistory(t *testing.T) {
 		want    bool
 		wantErr bool
 	}{
-		{name: "defaults to none", want: false},
-		{name: "uses config", cfg: full, want: true},
+		{name: "defaults to full", want: true},
+		{name: "defaults to full with empty config", cfg: &config.GlobalConfig{}, want: true},
+		{name: "uses config", cfg: none, want: false},
 		{name: "flag overrides config", flag: config.ToolHistoryNone, cfg: full, want: false},
-		{name: "flag full", flag: config.ToolHistoryFull, want: true},
+		{name: "flag full", flag: config.ToolHistoryFull, cfg: none, want: true},
 		{name: "rejects unknown", flag: "some", wantErr: true},
 	}
 	for _, tt := range tests {

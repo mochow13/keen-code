@@ -53,9 +53,8 @@ func NewTodoWriteTool() *TodoWriteTool { return &TodoWriteTool{} }
 func (t *TodoWriteTool) Name() string { return TodoWriteToolName }
 
 func (t *TodoWriteTool) Description() string {
-	return "Create or update the task list for the current work. Always send the complete list; it replaces the previous one. " +
-		"Use it for work with three or more distinct steps or when the user gives several tasks; skip it for trivial requests. " +
-		"Keep exactly one task in_progress. Send updates in the same response as your next tool calls, not as a call of their own. Send an empty list to clear it."
+	return "Replace the task list with the complete new list. Use it only for long work with several separate deliverables, never for a routine read-edit-test task. " +
+		"Update it when a task finishes, alongside your next tool calls; send an empty list to clear it."
 }
 
 func (t *TodoWriteTool) InputSchema() map[string]any {

@@ -305,7 +305,7 @@ func TestToGenkitMessages_RendersTurnMemoryForAssistant(t *testing.T) {
 	if !ok || input["path"] != "a.go" {
 		t.Fatalf("unexpected retained tool input %#v", messages[0].Content[0].ToolRequest.Input)
 	}
-	if got := messages[1].Content[0].ToolResponse.Output; got != `{"status":"success"}` {
+	if got := messages[1].Content[0].ToolResponse.Output; got != "Succeeded; output omitted to save context." {
 		t.Fatalf("unexpected retained tool result %q", got)
 	}
 }

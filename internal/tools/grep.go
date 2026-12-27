@@ -47,12 +47,11 @@ func (t *GrepTool) Name() string {
 }
 
 func (t *GrepTool) Description() string {
-	return `Search file contents recursively for a regex.
+	return `Search file contents recursively for a Go RE2 regex. Results stop at 100 matches.
 
-- This is the way to find specific content, including inside one large file, log, or data file: set path to that file, then read_file only the matching range with offset and limit.
-- Narrow with path and include. Use output_mode=file when you only need candidate files. Results stop at 100 matches.
-- Escape regex metacharacters for literal searches. Batch related searches in parallel. Do not grep repeatedly to exhaust every match unless asked.
-- Matches are grouped under each file as "N|line". When a "Paths under <dir>" line leads the result, file paths are relative to that directory.`
+- To find content in one large file or log, set path to it, then read_file only the matching range.
+- Use output_mode=file when you only need file names.
+- Matches are grouped per file as "N|line". A leading "Paths under <dir>" line means paths are relative to it.`
 }
 
 func (t *GrepTool) InputSchema() map[string]any {
@@ -61,20 +60,20 @@ func (t *GrepTool) InputSchema() map[string]any {
 		"properties": map[string]any{
 			"pattern": map[string]any{
 				"type":        "string",
-				"description": "Regular expression (Go RE2 syntax), e.g. 'fmt\\.Println'",
+				"description": "Regex, e.g. 'fmt\\.Println'",
 			},
 			"path": map[string]any{
 				"type":        "string",
-				"description": "Optional file or directory to search (defaults to the working directory)",
+				"description": "File or directory to search (default: working directory)",
 			},
 			"include": map[string]any{
 				"type":        "string",
-				"description": "Optional glob filter for file paths, e.g. '*.go' or '**/*.md'",
+				"description": "Glob filter for file paths, e.g. '*.go'",
 			},
 			"output_mode": map[string]any{
 				"type":        "string",
 				"enum":        []string{"file", "content"},
-				"description": "'content' (default) returns matching lines; 'file' returns only matching file paths",
+				"description": "'content' (default) returns matching lines; 'file' returns file paths",
 			},
 		},
 		"required":             []string{"pattern"},

@@ -107,18 +107,18 @@ func ToolResult(activity core.HistoricalToolActivity) string {
 		return SerializeJSON(activity.RawOutput)
 	}
 
-	status := activity.Status
-	if status != "success" {
-		status = "error"
+	outcome := "Succeeded"
+	if activity.Status != "success" {
+		outcome = "Failed"
 	}
-	result := struct {
-		Status   string `json:"status"`
-		ExitCode *int   `json:"exit_code,omitempty"`
-	}{
-		Status:   status,
-		ExitCode: activity.ExitCode,
+	if activity.ExitCode != nil {
+		if activity.Status == "success" {
+			outcome = "Exit " + strconv.Itoa(*activity.ExitCode)
+		} else {
+			outcome += " (exit " + strconv.Itoa(*activity.ExitCode) + ")"
+		}
 	}
-	return SerializeJSON(result)
+	return outcome + "; output omitted to save context."
 }
 
 func ReplayOutput(activity core.HistoricalToolActivity) any {

@@ -47,16 +47,11 @@ func (t *CallMCPTool) Name() string {
 }
 
 func (t *CallMCPTool) Description() string {
-	return `Call a tool on a connected MCP (Model Context Protocol) server.
+	return `Call a tool on a connected MCP server. First read ~/.keen/skills/mcp:<server>/SKILL.md for its tools, and schemas/<tool>.json there for the arguments.
 
-Before calling, read the server's skill file to find its tools, then the tool's schema file for its arguments:
-- Skill file:  ~/.keen/skills/mcp:<server>/SKILL.md
-- Schema file: ~/.keen/skills/mcp:<server>/schemas/<tool>.json
-
-- server is the bare configured name, for example "context7": not "mcp:context7" and not "mcp:context7/resolve-library-id".
-- tool is the exact name from the skill's "Available tools" table, for example "resolve-library-id". Do not guess or transform names (such as "-" to "_"). On "tool not found", re-read the skill file.
-- Arguments must match the tool's input schema exactly.
-- A result over 32 KB is cut to a preview whose omitted-output marker gives the path of the saved full result. Inspect that file with grep, or read_file with offset and limit.`
+- server is the bare configured name ("context7", not "mcp:context7").
+- tool is the exact name from the skill's tool table; never transform it. On "tool not found", re-read the skill file.
+- A result over 32 KB is cut to a preview; the marker gives the saved full result's path.`
 }
 
 func (t *CallMCPTool) InputSchema() map[string]any {
@@ -65,19 +60,19 @@ func (t *CallMCPTool) InputSchema() map[string]any {
 		"properties": map[string]any{
 			"server": map[string]any{
 				"type":        "string",
-				"description": "The bare MCP server name as configured, for example context7",
+				"description": "Bare configured server name",
 			},
 			"tool": map[string]any{
 				"type":        "string",
-				"description": "The exact MCP tool name to call on the server, for example resolve-library-id",
+				"description": "Exact tool name",
 			},
 			"arguments": map[string]any{
 				"type":        "object",
-				"description": "Key-value arguments matching the tool's input schema",
+				"description": "Arguments matching the tool's input schema",
 			},
 			"checkCache": map[string]any{
 				"type":        "boolean",
-				"description": "Reuse a cached result for an identical recent call whose result should not have changed",
+				"description": "Reuse the cached result of an identical recent call whose result should not have changed",
 			},
 		},
 		"required":             []string{"server", "tool"},

@@ -37,11 +37,11 @@ func (t *EditFileTool) Name() string {
 }
 
 func (t *EditFileTool) Description() string {
-	return `Edit an existing file by exact text replacement. Use write_file to create a file or replace all of it.
+	return `Edit an existing file by exact text replacement; use write_file to create or fully replace a file.
 
-- Each edits[].old_text must match exactly one region of the original file, including whitespace and indentation, and must not overlap another edit. Every edit is matched against the original file, not applied in sequence.
-- Put every change to one file in one call. Merge nearby changes into one edit; keep old_text short but unique, without large unchanged regions.
-- Copy old_text from file content without read_file or grep line-number prefixes.`
+- Each old_text must match exactly one region of the original file, whitespace included, and not overlap another edit. Edits match against the original, not in sequence.
+- Put all changes to one file in one call; keep old_text short but unique.
+- Never include "N|" line-number prefixes in old_text.`
 }
 
 func (t *EditFileTool) InputSchema() map[string]any {
@@ -50,7 +50,7 @@ func (t *EditFileTool) InputSchema() map[string]any {
 		"properties": map[string]any{
 			"path": map[string]any{
 				"type":        "string",
-				"description": "Absolute or relative path to the file to edit",
+				"description": "File path",
 			},
 			"edits": map[string]any{
 				"type":     "array",

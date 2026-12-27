@@ -575,7 +575,7 @@ func TestCallMCPTool_LargeResultSpillsToArtifact(t *testing.T) {
 
 func TestCallMCPTool_Metadata(t *testing.T) {
 	tool := NewCallMCPTool(&mockMCPRuntime{}, &mockPermissionRequester{allow: true})
-	if description := tool.Description(); !strings.Contains(description, "Model Context Protocol") || !strings.Contains(description, "SKILL.md") {
+	if description := tool.Description(); !strings.Contains(description, "MCP server") ||!strings.Contains(description, "SKILL.md") {
 		t.Fatalf("Description() missing usage guidance: %q", description)
 	}
 
