@@ -19,7 +19,8 @@ const (
 	DefaultWidth             = 120
 	ContentHorizontalPadding = 4
 
-	bashOutputMaxLines             = 16
+	bashPreviewLines               = 4
+	bashOutputMaxLines             = bashPreviewLines - 1 // Reserve one row for the command.
 	bashOutputExpandedMaxLines     = 200
 	bashOutputMaxLineChars         = 200
 	bashOutputExpandedMaxLineChars = 2000
@@ -436,7 +437,27 @@ func (sh *StreamHandler) renderBashSegment(seg *Segment, width int, live bool) [
 	if collapsed {
 		return lines
 	}
-	body := append([]string{repltheme.BashCommandStyle.Render("$ " + seg.Command)}, sh.bashOutputLines(seg, stdout, stderr, failed)...)
+	expanded := sh.display != nil && sh.display.BashExpanded
+	command := "$ " + seg.Command
+	previewWidth := bashOutputMaxLineChars
+	if width > 0 {
+		previewWidth = min(previewWidth, max(1, width-ContentHorizontalPadding-2))
+	}
+	commandClipped := false
+	if !expanded {
+		first, _, multiline := strings.Cut(command, "\n")
+		commandClipped = multiline || ansi.StringWidth(first) > previewWidth
+		if multiline {
+			first += " …"
+		}
+		command = ansi.Truncate(first, previewWidth, "…")
+	}
+	body := []string{repltheme.BashCommandStyle.Render(command)}
+	output, hint := bashOutputLines(seg, stdout, stderr, failed, expanded, previewWidth)
+	if !expanded && (hint != "" || commandClipped) {
+		body = append(body, repltheme.ToolMetaStyle.Render(hint+"ctrl+o to expand"))
+	}
+	body = append(body, output...)
 	return append(lines, withGutter(body, bashGutter(finished, failed), width)...)
 }
 
@@ -451,7 +472,7 @@ func (sh *StreamHandler) renderBashHeader(seg *Segment, width int, running, coll
 	return renderToolStatusLines(header, width)
 }
 
-func (sh *StreamHandler) bashOutputLines(seg *Segment, stdout, stderr []string, failed bool) []string {
+func bashOutputLines(seg *Segment, stdout, stderr []string, failed, expanded bool, previewWidth int) ([]string, string) {
 	type stream struct {
 		lines []string
 		style lipgloss.Style
@@ -460,10 +481,10 @@ func (sh *StreamHandler) bashOutputLines(seg *Segment, stdout, stderr []string, 
 	if failed {
 		streams[0], streams[1] = streams[1], streams[0]
 	}
-	expanded := sh.display != nil && sh.display.BashExpanded
-	limit, lineChars, hint := bashOutputMaxLines, bashOutputMaxLineChars, " · ctrl+o to expand"
+	limit, lineChars := bashOutputMaxLines, bashOutputMaxLineChars
+	var hint string
 	if expanded {
-		limit, lineChars, hint = bashOutputExpandedMaxLines, bashOutputExpandedMaxLineChars, ""
+		limit, lineChars = bashOutputExpandedMaxLines, bashOutputExpandedMaxLineChars
 	}
 
 	meta := repltheme.ToolMetaStyle.Render
@@ -471,16 +492,22 @@ func (sh *StreamHandler) bashOutputLines(seg *Segment, stdout, stderr []string, 
 	first, second := splitLineBudget(len(streams[0].lines), len(streams[1].lines), limit)
 	for i, budget := range [2]int{first, second} {
 		s := streams[i]
-		if hidden := len(s.lines) - budget; hidden > 0 {
-			body = append(body, meta(fmt.Sprintf("… %d earlier lines", hidden)+hint))
-			hint = ""
+		if hidden := len(s.lines) - budget; expanded && hidden > 0 {
+			body = append(body, meta(fmt.Sprintf("… %d earlier lines", hidden)))
 		}
 		for _, line := range s.lines[len(s.lines)-budget:] {
-			body = append(body, truncateOutputLine(line, lineChars, s.style))
+			if !expanded {
+				body = append(body, s.style.Render(ansi.Truncate(line, previewWidth, "…")))
+			} else {
+				body = append(body, truncateOutputLine(line, lineChars, s.style))
+			}
 		}
 	}
 
 	total := len(stdout) + len(stderr)
+	if !expanded && total > limit {
+		hint = fmt.Sprintf("… %d earlier lines · ", total-limit)
+	}
 	switch {
 	case failed && total == 0:
 		body = append(body, meta("(no output)"))
@@ -492,7 +519,7 @@ func (sh *StreamHandler) bashOutputLines(seg *Segment, stdout, stderr []string, 
 			body = append(body, meta("full "+saved.stream+": "+displayHomePath(saved.file)))
 		}
 	}
-	return body
+	return body, hint
 }
 
 func truncateOutputLine(line string, maxChars int, style lipgloss.Style) string {

@@ -338,8 +338,9 @@ func TestRenderBashSegmentShowsOutputTail(t *testing.T) {
 	handler.HandleBashStart("go test ./...", "")
 	handler.HandleBashEnd(&agentcore.ToolCall{Output: map[string]any{"stdout": strings.Join(output, "\n") + "\n", "exit_code": 0}})
 
-	got := ansi.Strip(strings.Join(handler.renderBashSegment(&handler.segments[0], 80, false), "\n"))
-	if !strings.Contains(got, "… 14 earlier lines") || !strings.Contains(got, "line 29") || strings.Contains(got, "line 13") {
+	got := ansi.Strip(strings.Join(handler.renderBashSegment(&handler.segments[0], 0, false), "\n"))
+	want := "  │ $ go test ./...\n  │ … 27 earlier lines · ctrl+o to expand\n  │ line 27\n  │ line 28\n  │ line 29"
+	if !strings.HasSuffix(got, want) {
 		t.Fatalf("expected last %d lines with earlier-lines marker, got %q", bashOutputMaxLines, got)
 	}
 }
@@ -365,6 +366,22 @@ func TestRenderBashSegmentShowsStderrFirstOnFailure(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(lines, "\n"), repltheme.ToolErrorStyle.Render("error: missing target")) {
 		t.Fatal("expected stderr in the error style")
+	}
+}
+
+func TestBashPreviewClipsCommandAndOutputToFourRows(t *testing.T) {
+	display := &DisplayOptions{}
+	handler := NewStreamHandler(nil)
+	handler.SetDisplayOptions(display)
+	seg := &Segment{Command: strings.Repeat("a", 100) + "\necho last", Output: strings.Repeat("b", 100) + "\ntwo\nthree"}
+	render := func() string { return ansi.Strip(strings.Join(handler.renderBashSegment(seg, 32, false), "\n")) }
+	got := render()
+	if strings.Count(got, "│ ") != bashPreviewLines+1 || strings.Contains(got, "echo last") || !strings.Contains(got, "ctrl+o to expand") {
+		t.Fatalf("collapsed preview = %q", got)
+	}
+	display.BashExpanded = true
+	if got := render(); !strings.Contains(got, "echo last") || strings.Count(got, "│ ") <= 4 {
+		t.Fatalf("expanded preview = %q", got)
 	}
 }
 
@@ -413,7 +430,7 @@ func TestRenderBashSegmentExpandsWithDisplayOptions(t *testing.T) {
 	}
 
 	collapsed := render()
-	if !strings.Contains(collapsed, "… 234 earlier lines · ctrl+o to expand") || strings.Contains(collapsed, "collapse") {
+	if !strings.Contains(collapsed, "… 247 earlier lines · ctrl+o to expand") || strings.Contains(collapsed, "collapse") {
 		t.Fatalf("collapsed block = %q", collapsed)
 	}
 
@@ -447,7 +464,7 @@ func TestRenderBashSegmentHintsOnlyWhenTruncated(t *testing.T) {
 	}
 	display.BashExpanded = false
 	got := ansi.Strip(strings.Join(handler.renderBashSegment(&handler.segments[1], 80, false), "\n"))
-	if strings.Count(got, "earlier lines") != 2 || strings.Count(got, "ctrl+o to expand") != 1 {
+	if strings.Count(got, "earlier lines") != 1 || strings.Count(got, "ctrl+o to expand") != 1 {
 		t.Fatalf("expected one expand hint across both truncated streams: %q", got)
 	}
 }
@@ -486,7 +503,7 @@ func TestRenderBashSegmentTruncatesLongLines(t *testing.T) {
 	}
 
 	collapsed := render()
-	if !strings.Contains(collapsed, strings.Repeat("x", bashOutputMaxLineChars)+" … +2300 chars") || strings.Contains(collapsed, strings.Repeat("x", bashOutputMaxLineChars+1)) {
+	if !strings.Contains(collapsed, strings.Repeat("x", bashOutputMaxLineChars-1)+"…") || strings.Contains(collapsed, strings.Repeat("x", bashOutputMaxLineChars+1)) {
 		t.Fatalf("expected long line cut at %d chars, got %q", bashOutputMaxLineChars, collapsed)
 	}
 	if !strings.Contains(collapsed, "short") || strings.Contains(collapsed, "short …") {
