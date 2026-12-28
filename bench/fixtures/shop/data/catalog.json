@@ -1,0 +1,1682 @@
+[
+ {
+  "sku": "KE-1000",
+  "name": "Keyboard model 0",
+  "category": "keyboard",
+  "price": 9.99,
+  "stock": 0
+ },
+ {
+  "sku": "MO-1001",
+  "name": "Mouse model 1",
+  "category": "mouse",
+  "price": 46.99,
+  "stock": 13
+ },
+ {
+  "sku": "MO-1002",
+  "name": "Monitor model 2",
+  "category": "monitor",
+  "price": 83.99,
+  "stock": 26
+ },
+ {
+  "sku": "CA-1003",
+  "name": "Cable model 3",
+  "category": "cable",
+  "price": 120.99,
+  "stock": 39
+ },
+ {
+  "sku": "DO-1004",
+  "name": "Dock model 4",
+  "category": "dock",
+  "price": 157.99,
+  "stock": 2
+ },
+ {
+  "sku": "ST-1005",
+  "name": "Stand model 5",
+  "category": "stand",
+  "price": 14.99,
+  "stock": 15
+ },
+ {
+  "sku": "HE-1006",
+  "name": "Headset model 6",
+  "category": "headset",
+  "price": 51.99,
+  "stock": 28
+ },
+ {
+  "sku": "WE-1007",
+  "name": "Webcam model 7",
+  "category": "webcam",
+  "price": 88.99,
+  "stock": 41
+ },
+ {
+  "sku": "KE-1008",
+  "name": "Keyboard model 8",
+  "category": "keyboard",
+  "price": 125.99,
+  "stock": 4
+ },
+ {
+  "sku": "MO-1009",
+  "name": "Mouse model 9",
+  "category": "mouse",
+  "price": 162.99,
+  "stock": 17
+ },
+ {
+  "sku": "MO-1010",
+  "name": "Monitor model 10",
+  "category": "monitor",
+  "price": 19.99,
+  "stock": 30
+ },
+ {
+  "sku": "CA-1011",
+  "name": "Cable model 11",
+  "category": "cable",
+  "price": 56.99,
+  "stock": 43
+ },
+ {
+  "sku": "DO-1012",
+  "name": "Dock model 12",
+  "category": "dock",
+  "price": 93.99,
+  "stock": 6
+ },
+ {
+  "sku": "ST-1013",
+  "name": "Stand model 13",
+  "category": "stand",
+  "price": 130.99,
+  "stock": 19
+ },
+ {
+  "sku": "HE-1014",
+  "name": "Headset model 14",
+  "category": "headset",
+  "price": 167.99,
+  "stock": 32
+ },
+ {
+  "sku": "WE-1015",
+  "name": "Webcam model 15",
+  "category": "webcam",
+  "price": 24.99,
+  "stock": 45
+ },
+ {
+  "sku": "KE-1016",
+  "name": "Keyboard model 16",
+  "category": "keyboard",
+  "price": 61.99,
+  "stock": 8
+ },
+ {
+  "sku": "KEEN-017",
+  "name": "Benchmark calibration widget",
+  "category": "mouse",
+  "price": 42.17,
+  "stock": 17
+ },
+ {
+  "sku": "MO-1018",
+  "name": "Monitor model 18",
+  "category": "monitor",
+  "price": 135.99,
+  "stock": 34
+ },
+ {
+  "sku": "CA-1019",
+  "name": "Cable model 19",
+  "category": "cable",
+  "price": 172.99,
+  "stock": 47
+ },
+ {
+  "sku": "DO-1020",
+  "name": "Dock model 20",
+  "category": "dock",
+  "price": 29.99,
+  "stock": 10
+ },
+ {
+  "sku": "ST-1021",
+  "name": "Stand model 21",
+  "category": "stand",
+  "price": 66.99,
+  "stock": 23
+ },
+ {
+  "sku": "HE-1022",
+  "name": "Headset model 22",
+  "category": "headset",
+  "price": 103.99,
+  "stock": 36
+ },
+ {
+  "sku": "WE-1023",
+  "name": "Webcam model 23",
+  "category": "webcam",
+  "price": 140.99,
+  "stock": 49
+ },
+ {
+  "sku": "KE-1024",
+  "name": "Keyboard model 24",
+  "category": "keyboard",
+  "price": 177.99,
+  "stock": 12
+ },
+ {
+  "sku": "MO-1025",
+  "name": "Mouse model 25",
+  "category": "mouse",
+  "price": 34.99,
+  "stock": 25
+ },
+ {
+  "sku": "MO-1026",
+  "name": "Monitor model 26",
+  "category": "monitor",
+  "price": 71.99,
+  "stock": 38
+ },
+ {
+  "sku": "CA-1027",
+  "name": "Cable model 27",
+  "category": "cable",
+  "price": 108.99,
+  "stock": 1
+ },
+ {
+  "sku": "DO-1028",
+  "name": "Dock model 28",
+  "category": "dock",
+  "price": 145.99,
+  "stock": 14
+ },
+ {
+  "sku": "ST-1029",
+  "name": "Stand model 29",
+  "category": "stand",
+  "price": 182.99,
+  "stock": 27
+ },
+ {
+  "sku": "HE-1030",
+  "name": "Headset model 30",
+  "category": "headset",
+  "price": 39.99,
+  "stock": 40
+ },
+ {
+  "sku": "WE-1031",
+  "name": "Webcam model 31",
+  "category": "webcam",
+  "price": 76.99,
+  "stock": 3
+ },
+ {
+  "sku": "KE-1032",
+  "name": "Keyboard model 32",
+  "category": "keyboard",
+  "price": 113.99,
+  "stock": 16
+ },
+ {
+  "sku": "MO-1033",
+  "name": "Mouse model 33",
+  "category": "mouse",
+  "price": 150.99,
+  "stock": 29
+ },
+ {
+  "sku": "MO-1034",
+  "name": "Monitor model 34",
+  "category": "monitor",
+  "price": 187.99,
+  "stock": 42
+ },
+ {
+  "sku": "CA-1035",
+  "name": "Cable model 35",
+  "category": "cable",
+  "price": 44.99,
+  "stock": 5
+ },
+ {
+  "sku": "DO-1036",
+  "name": "Dock model 36",
+  "category": "dock",
+  "price": 81.99,
+  "stock": 18
+ },
+ {
+  "sku": "ST-1037",
+  "name": "Stand model 37",
+  "category": "stand",
+  "price": 118.99,
+  "stock": 31
+ },
+ {
+  "sku": "HE-1038",
+  "name": "Headset model 38",
+  "category": "headset",
+  "price": 155.99,
+  "stock": 44
+ },
+ {
+  "sku": "WE-1039",
+  "name": "Webcam model 39",
+  "category": "webcam",
+  "price": 12.99,
+  "stock": 7
+ },
+ {
+  "sku": "KE-1040",
+  "name": "Keyboard model 40",
+  "category": "keyboard",
+  "price": 49.99,
+  "stock": 20
+ },
+ {
+  "sku": "MO-1041",
+  "name": "Mouse model 41",
+  "category": "mouse",
+  "price": 86.99,
+  "stock": 33
+ },
+ {
+  "sku": "MO-1042",
+  "name": "Monitor model 42",
+  "category": "monitor",
+  "price": 123.99,
+  "stock": 46
+ },
+ {
+  "sku": "CA-1043",
+  "name": "Cable model 43",
+  "category": "cable",
+  "price": 160.99,
+  "stock": 9
+ },
+ {
+  "sku": "DO-1044",
+  "name": "Dock model 44",
+  "category": "dock",
+  "price": 17.99,
+  "stock": 22
+ },
+ {
+  "sku": "ST-1045",
+  "name": "Stand model 45",
+  "category": "stand",
+  "price": 54.99,
+  "stock": 35
+ },
+ {
+  "sku": "HE-1046",
+  "name": "Headset model 46",
+  "category": "headset",
+  "price": 91.99,
+  "stock": 48
+ },
+ {
+  "sku": "WE-1047",
+  "name": "Webcam model 47",
+  "category": "webcam",
+  "price": 128.99,
+  "stock": 11
+ },
+ {
+  "sku": "KE-1048",
+  "name": "Keyboard model 48",
+  "category": "keyboard",
+  "price": 165.99,
+  "stock": 24
+ },
+ {
+  "sku": "MO-1049",
+  "name": "Mouse model 49",
+  "category": "mouse",
+  "price": 22.99,
+  "stock": 37
+ },
+ {
+  "sku": "MO-1050",
+  "name": "Monitor model 50",
+  "category": "monitor",
+  "price": 59.99,
+  "stock": 0
+ },
+ {
+  "sku": "CA-1051",
+  "name": "Cable model 51",
+  "category": "cable",
+  "price": 96.99,
+  "stock": 13
+ },
+ {
+  "sku": "DO-1052",
+  "name": "Dock model 52",
+  "category": "dock",
+  "price": 133.99,
+  "stock": 26
+ },
+ {
+  "sku": "ST-1053",
+  "name": "Stand model 53",
+  "category": "stand",
+  "price": 170.99,
+  "stock": 39
+ },
+ {
+  "sku": "HE-1054",
+  "name": "Headset model 54",
+  "category": "headset",
+  "price": 27.99,
+  "stock": 2
+ },
+ {
+  "sku": "WE-1055",
+  "name": "Webcam model 55",
+  "category": "webcam",
+  "price": 64.99,
+  "stock": 15
+ },
+ {
+  "sku": "KE-1056",
+  "name": "Keyboard model 56",
+  "category": "keyboard",
+  "price": 101.99,
+  "stock": 28
+ },
+ {
+  "sku": "MO-1057",
+  "name": "Mouse model 57",
+  "category": "mouse",
+  "price": 138.99,
+  "stock": 41
+ },
+ {
+  "sku": "MO-1058",
+  "name": "Monitor model 58",
+  "category": "monitor",
+  "price": 175.99,
+  "stock": 4
+ },
+ {
+  "sku": "CA-1059",
+  "name": "Cable model 59",
+  "category": "cable",
+  "price": 32.99,
+  "stock": 17
+ },
+ {
+  "sku": "DO-1060",
+  "name": "Dock model 60",
+  "category": "dock",
+  "price": 69.99,
+  "stock": 30
+ },
+ {
+  "sku": "ST-1061",
+  "name": "Stand model 61",
+  "category": "stand",
+  "price": 106.99,
+  "stock": 43
+ },
+ {
+  "sku": "HE-1062",
+  "name": "Headset model 62",
+  "category": "headset",
+  "price": 143.99,
+  "stock": 6
+ },
+ {
+  "sku": "WE-1063",
+  "name": "Webcam model 63",
+  "category": "webcam",
+  "price": 180.99,
+  "stock": 19
+ },
+ {
+  "sku": "KE-1064",
+  "name": "Keyboard model 64",
+  "category": "keyboard",
+  "price": 37.99,
+  "stock": 32
+ },
+ {
+  "sku": "MO-1065",
+  "name": "Mouse model 65",
+  "category": "mouse",
+  "price": 74.99,
+  "stock": 45
+ },
+ {
+  "sku": "MO-1066",
+  "name": "Monitor model 66",
+  "category": "monitor",
+  "price": 111.99,
+  "stock": 8
+ },
+ {
+  "sku": "CA-1067",
+  "name": "Cable model 67",
+  "category": "cable",
+  "price": 148.99,
+  "stock": 21
+ },
+ {
+  "sku": "DO-1068",
+  "name": "Dock model 68",
+  "category": "dock",
+  "price": 185.99,
+  "stock": 34
+ },
+ {
+  "sku": "ST-1069",
+  "name": "Stand model 69",
+  "category": "stand",
+  "price": 42.99,
+  "stock": 47
+ },
+ {
+  "sku": "HE-1070",
+  "name": "Headset model 70",
+  "category": "headset",
+  "price": 79.99,
+  "stock": 10
+ },
+ {
+  "sku": "WE-1071",
+  "name": "Webcam model 71",
+  "category": "webcam",
+  "price": 116.99,
+  "stock": 23
+ },
+ {
+  "sku": "KE-1072",
+  "name": "Keyboard model 72",
+  "category": "keyboard",
+  "price": 153.99,
+  "stock": 36
+ },
+ {
+  "sku": "MO-1073",
+  "name": "Mouse model 73",
+  "category": "mouse",
+  "price": 10.99,
+  "stock": 49
+ },
+ {
+  "sku": "MO-1074",
+  "name": "Monitor model 74",
+  "category": "monitor",
+  "price": 47.99,
+  "stock": 12
+ },
+ {
+  "sku": "CA-1075",
+  "name": "Cable model 75",
+  "category": "cable",
+  "price": 84.99,
+  "stock": 25
+ },
+ {
+  "sku": "DO-1076",
+  "name": "Dock model 76",
+  "category": "dock",
+  "price": 121.99,
+  "stock": 38
+ },
+ {
+  "sku": "ST-1077",
+  "name": "Stand model 77",
+  "category": "stand",
+  "price": 158.99,
+  "stock": 1
+ },
+ {
+  "sku": "HE-1078",
+  "name": "Headset model 78",
+  "category": "headset",
+  "price": 15.99,
+  "stock": 14
+ },
+ {
+  "sku": "WE-1079",
+  "name": "Webcam model 79",
+  "category": "webcam",
+  "price": 52.99,
+  "stock": 27
+ },
+ {
+  "sku": "KE-1080",
+  "name": "Keyboard model 80",
+  "category": "keyboard",
+  "price": 89.99,
+  "stock": 40
+ },
+ {
+  "sku": "MO-1081",
+  "name": "Mouse model 81",
+  "category": "mouse",
+  "price": 126.99,
+  "stock": 3
+ },
+ {
+  "sku": "MO-1082",
+  "name": "Monitor model 82",
+  "category": "monitor",
+  "price": 163.99,
+  "stock": 16
+ },
+ {
+  "sku": "CA-1083",
+  "name": "Cable model 83",
+  "category": "cable",
+  "price": 20.99,
+  "stock": 29
+ },
+ {
+  "sku": "DO-1084",
+  "name": "Dock model 84",
+  "category": "dock",
+  "price": 57.99,
+  "stock": 42
+ },
+ {
+  "sku": "ST-1085",
+  "name": "Stand model 85",
+  "category": "stand",
+  "price": 94.99,
+  "stock": 5
+ },
+ {
+  "sku": "HE-1086",
+  "name": "Headset model 86",
+  "category": "headset",
+  "price": 131.99,
+  "stock": 18
+ },
+ {
+  "sku": "WE-1087",
+  "name": "Webcam model 87",
+  "category": "webcam",
+  "price": 168.99,
+  "stock": 31
+ },
+ {
+  "sku": "KE-1088",
+  "name": "Keyboard model 88",
+  "category": "keyboard",
+  "price": 25.99,
+  "stock": 44
+ },
+ {
+  "sku": "MO-1089",
+  "name": "Mouse model 89",
+  "category": "mouse",
+  "price": 62.99,
+  "stock": 7
+ },
+ {
+  "sku": "MO-1090",
+  "name": "Monitor model 90",
+  "category": "monitor",
+  "price": 99.99,
+  "stock": 20
+ },
+ {
+  "sku": "CA-1091",
+  "name": "Cable model 91",
+  "category": "cable",
+  "price": 136.99,
+  "stock": 33
+ },
+ {
+  "sku": "DO-1092",
+  "name": "Dock model 92",
+  "category": "dock",
+  "price": 173.99,
+  "stock": 46
+ },
+ {
+  "sku": "ST-1093",
+  "name": "Stand model 93",
+  "category": "stand",
+  "price": 30.99,
+  "stock": 9
+ },
+ {
+  "sku": "HE-1094",
+  "name": "Headset model 94",
+  "category": "headset",
+  "price": 67.99,
+  "stock": 22
+ },
+ {
+  "sku": "WE-1095",
+  "name": "Webcam model 95",
+  "category": "webcam",
+  "price": 104.99,
+  "stock": 35
+ },
+ {
+  "sku": "KE-1096",
+  "name": "Keyboard model 96",
+  "category": "keyboard",
+  "price": 141.99,
+  "stock": 48
+ },
+ {
+  "sku": "MO-1097",
+  "name": "Mouse model 97",
+  "category": "mouse",
+  "price": 178.99,
+  "stock": 11
+ },
+ {
+  "sku": "MO-1098",
+  "name": "Monitor model 98",
+  "category": "monitor",
+  "price": 35.99,
+  "stock": 24
+ },
+ {
+  "sku": "CA-1099",
+  "name": "Cable model 99",
+  "category": "cable",
+  "price": 72.99,
+  "stock": 37
+ },
+ {
+  "sku": "DO-1100",
+  "name": "Dock model 100",
+  "category": "dock",
+  "price": 109.99,
+  "stock": 0
+ },
+ {
+  "sku": "ST-1101",
+  "name": "Stand model 101",
+  "category": "stand",
+  "price": 146.99,
+  "stock": 13
+ },
+ {
+  "sku": "HE-1102",
+  "name": "Headset model 102",
+  "category": "headset",
+  "price": 183.99,
+  "stock": 26
+ },
+ {
+  "sku": "WE-1103",
+  "name": "Webcam model 103",
+  "category": "webcam",
+  "price": 40.99,
+  "stock": 39
+ },
+ {
+  "sku": "KE-1104",
+  "name": "Keyboard model 104",
+  "category": "keyboard",
+  "price": 77.99,
+  "stock": 2
+ },
+ {
+  "sku": "MO-1105",
+  "name": "Mouse model 105",
+  "category": "mouse",
+  "price": 114.99,
+  "stock": 15
+ },
+ {
+  "sku": "MO-1106",
+  "name": "Monitor model 106",
+  "category": "monitor",
+  "price": 151.99,
+  "stock": 28
+ },
+ {
+  "sku": "CA-1107",
+  "name": "Cable model 107",
+  "category": "cable",
+  "price": 188.99,
+  "stock": 41
+ },
+ {
+  "sku": "DO-1108",
+  "name": "Dock model 108",
+  "category": "dock",
+  "price": 45.99,
+  "stock": 4
+ },
+ {
+  "sku": "ST-1109",
+  "name": "Stand model 109",
+  "category": "stand",
+  "price": 82.99,
+  "stock": 17
+ },
+ {
+  "sku": "HE-1110",
+  "name": "Headset model 110",
+  "category": "headset",
+  "price": 119.99,
+  "stock": 30
+ },
+ {
+  "sku": "WE-1111",
+  "name": "Webcam model 111",
+  "category": "webcam",
+  "price": 156.99,
+  "stock": 43
+ },
+ {
+  "sku": "KE-1112",
+  "name": "Keyboard model 112",
+  "category": "keyboard",
+  "price": 13.99,
+  "stock": 6
+ },
+ {
+  "sku": "MO-1113",
+  "name": "Mouse model 113",
+  "category": "mouse",
+  "price": 50.99,
+  "stock": 19
+ },
+ {
+  "sku": "MO-1114",
+  "name": "Monitor model 114",
+  "category": "monitor",
+  "price": 87.99,
+  "stock": 32
+ },
+ {
+  "sku": "CA-1115",
+  "name": "Cable model 115",
+  "category": "cable",
+  "price": 124.99,
+  "stock": 45
+ },
+ {
+  "sku": "DO-1116",
+  "name": "Dock model 116",
+  "category": "dock",
+  "price": 161.99,
+  "stock": 8
+ },
+ {
+  "sku": "ST-1117",
+  "name": "Stand model 117",
+  "category": "stand",
+  "price": 18.99,
+  "stock": 21
+ },
+ {
+  "sku": "HE-1118",
+  "name": "Headset model 118",
+  "category": "headset",
+  "price": 55.99,
+  "stock": 34
+ },
+ {
+  "sku": "WE-1119",
+  "name": "Webcam model 119",
+  "category": "webcam",
+  "price": 92.99,
+  "stock": 47
+ },
+ {
+  "sku": "KE-1120",
+  "name": "Keyboard model 120",
+  "category": "keyboard",
+  "price": 129.99,
+  "stock": 10
+ },
+ {
+  "sku": "MO-1121",
+  "name": "Mouse model 121",
+  "category": "mouse",
+  "price": 166.99,
+  "stock": 23
+ },
+ {
+  "sku": "MO-1122",
+  "name": "Monitor model 122",
+  "category": "monitor",
+  "price": 23.99,
+  "stock": 36
+ },
+ {
+  "sku": "CA-1123",
+  "name": "Cable model 123",
+  "category": "cable",
+  "price": 60.99,
+  "stock": 49
+ },
+ {
+  "sku": "DO-1124",
+  "name": "Dock model 124",
+  "category": "dock",
+  "price": 97.99,
+  "stock": 12
+ },
+ {
+  "sku": "ST-1125",
+  "name": "Stand model 125",
+  "category": "stand",
+  "price": 134.99,
+  "stock": 25
+ },
+ {
+  "sku": "HE-1126",
+  "name": "Headset model 126",
+  "category": "headset",
+  "price": 171.99,
+  "stock": 38
+ },
+ {
+  "sku": "WE-1127",
+  "name": "Webcam model 127",
+  "category": "webcam",
+  "price": 28.99,
+  "stock": 1
+ },
+ {
+  "sku": "KE-1128",
+  "name": "Keyboard model 128",
+  "category": "keyboard",
+  "price": 65.99,
+  "stock": 14
+ },
+ {
+  "sku": "MO-1129",
+  "name": "Mouse model 129",
+  "category": "mouse",
+  "price": 102.99,
+  "stock": 27
+ },
+ {
+  "sku": "MO-1130",
+  "name": "Monitor model 130",
+  "category": "monitor",
+  "price": 139.99,
+  "stock": 40
+ },
+ {
+  "sku": "CA-1131",
+  "name": "Cable model 131",
+  "category": "cable",
+  "price": 176.99,
+  "stock": 3
+ },
+ {
+  "sku": "DO-1132",
+  "name": "Dock model 132",
+  "category": "dock",
+  "price": 33.99,
+  "stock": 16
+ },
+ {
+  "sku": "ST-1133",
+  "name": "Stand model 133",
+  "category": "stand",
+  "price": 70.99,
+  "stock": 29
+ },
+ {
+  "sku": "HE-1134",
+  "name": "Headset model 134",
+  "category": "headset",
+  "price": 107.99,
+  "stock": 42
+ },
+ {
+  "sku": "WE-1135",
+  "name": "Webcam model 135",
+  "category": "webcam",
+  "price": 144.99,
+  "stock": 5
+ },
+ {
+  "sku": "KE-1136",
+  "name": "Keyboard model 136",
+  "category": "keyboard",
+  "price": 181.99,
+  "stock": 18
+ },
+ {
+  "sku": "MO-1137",
+  "name": "Mouse model 137",
+  "category": "mouse",
+  "price": 38.99,
+  "stock": 31
+ },
+ {
+  "sku": "MO-1138",
+  "name": "Monitor model 138",
+  "category": "monitor",
+  "price": 75.99,
+  "stock": 44
+ },
+ {
+  "sku": "CA-1139",
+  "name": "Cable model 139",
+  "category": "cable",
+  "price": 112.99,
+  "stock": 7
+ },
+ {
+  "sku": "DO-1140",
+  "name": "Dock model 140",
+  "category": "dock",
+  "price": 149.99,
+  "stock": 20
+ },
+ {
+  "sku": "ST-1141",
+  "name": "Stand model 141",
+  "category": "stand",
+  "price": 186.99,
+  "stock": 33
+ },
+ {
+  "sku": "HE-1142",
+  "name": "Headset model 142",
+  "category": "headset",
+  "price": 43.99,
+  "stock": 46
+ },
+ {
+  "sku": "WE-1143",
+  "name": "Webcam model 143",
+  "category": "webcam",
+  "price": 80.99,
+  "stock": 9
+ },
+ {
+  "sku": "KE-1144",
+  "name": "Keyboard model 144",
+  "category": "keyboard",
+  "price": 117.99,
+  "stock": 22
+ },
+ {
+  "sku": "MO-1145",
+  "name": "Mouse model 145",
+  "category": "mouse",
+  "price": 154.99,
+  "stock": 35
+ },
+ {
+  "sku": "MO-1146",
+  "name": "Monitor model 146",
+  "category": "monitor",
+  "price": 11.99,
+  "stock": 48
+ },
+ {
+  "sku": "CA-1147",
+  "name": "Cable model 147",
+  "category": "cable",
+  "price": 48.99,
+  "stock": 11
+ },
+ {
+  "sku": "DO-1148",
+  "name": "Dock model 148",
+  "category": "dock",
+  "price": 85.99,
+  "stock": 24
+ },
+ {
+  "sku": "ST-1149",
+  "name": "Stand model 149",
+  "category": "stand",
+  "price": 122.99,
+  "stock": 37
+ },
+ {
+  "sku": "HE-1150",
+  "name": "Headset model 150",
+  "category": "headset",
+  "price": 159.99,
+  "stock": 0
+ },
+ {
+  "sku": "WE-1151",
+  "name": "Webcam model 151",
+  "category": "webcam",
+  "price": 16.99,
+  "stock": 13
+ },
+ {
+  "sku": "KE-1152",
+  "name": "Keyboard model 152",
+  "category": "keyboard",
+  "price": 53.99,
+  "stock": 26
+ },
+ {
+  "sku": "MO-1153",
+  "name": "Mouse model 153",
+  "category": "mouse",
+  "price": 90.99,
+  "stock": 39
+ },
+ {
+  "sku": "MO-1154",
+  "name": "Monitor model 154",
+  "category": "monitor",
+  "price": 127.99,
+  "stock": 2
+ },
+ {
+  "sku": "CA-1155",
+  "name": "Cable model 155",
+  "category": "cable",
+  "price": 164.99,
+  "stock": 15
+ },
+ {
+  "sku": "DO-1156",
+  "name": "Dock model 156",
+  "category": "dock",
+  "price": 21.99,
+  "stock": 28
+ },
+ {
+  "sku": "ST-1157",
+  "name": "Stand model 157",
+  "category": "stand",
+  "price": 58.99,
+  "stock": 41
+ },
+ {
+  "sku": "HE-1158",
+  "name": "Headset model 158",
+  "category": "headset",
+  "price": 95.99,
+  "stock": 4
+ },
+ {
+  "sku": "WE-1159",
+  "name": "Webcam model 159",
+  "category": "webcam",
+  "price": 132.99,
+  "stock": 17
+ },
+ {
+  "sku": "KE-1160",
+  "name": "Keyboard model 160",
+  "category": "keyboard",
+  "price": 169.99,
+  "stock": 30
+ },
+ {
+  "sku": "MO-1161",
+  "name": "Mouse model 161",
+  "category": "mouse",
+  "price": 26.99,
+  "stock": 43
+ },
+ {
+  "sku": "MO-1162",
+  "name": "Monitor model 162",
+  "category": "monitor",
+  "price": 63.99,
+  "stock": 6
+ },
+ {
+  "sku": "CA-1163",
+  "name": "Cable model 163",
+  "category": "cable",
+  "price": 100.99,
+  "stock": 19
+ },
+ {
+  "sku": "DO-1164",
+  "name": "Dock model 164",
+  "category": "dock",
+  "price": 137.99,
+  "stock": 32
+ },
+ {
+  "sku": "ST-1165",
+  "name": "Stand model 165",
+  "category": "stand",
+  "price": 174.99,
+  "stock": 45
+ },
+ {
+  "sku": "HE-1166",
+  "name": "Headset model 166",
+  "category": "headset",
+  "price": 31.99,
+  "stock": 8
+ },
+ {
+  "sku": "WE-1167",
+  "name": "Webcam model 167",
+  "category": "webcam",
+  "price": 68.99,
+  "stock": 21
+ },
+ {
+  "sku": "KE-1168",
+  "name": "Keyboard model 168",
+  "category": "keyboard",
+  "price": 105.99,
+  "stock": 34
+ },
+ {
+  "sku": "MO-1169",
+  "name": "Mouse model 169",
+  "category": "mouse",
+  "price": 142.99,
+  "stock": 47
+ },
+ {
+  "sku": "MO-1170",
+  "name": "Monitor model 170",
+  "category": "monitor",
+  "price": 179.99,
+  "stock": 10
+ },
+ {
+  "sku": "CA-1171",
+  "name": "Cable model 171",
+  "category": "cable",
+  "price": 36.99,
+  "stock": 23
+ },
+ {
+  "sku": "DO-1172",
+  "name": "Dock model 172",
+  "category": "dock",
+  "price": 73.99,
+  "stock": 36
+ },
+ {
+  "sku": "ST-1173",
+  "name": "Stand model 173",
+  "category": "stand",
+  "price": 110.99,
+  "stock": 49
+ },
+ {
+  "sku": "HE-1174",
+  "name": "Headset model 174",
+  "category": "headset",
+  "price": 147.99,
+  "stock": 12
+ },
+ {
+  "sku": "WE-1175",
+  "name": "Webcam model 175",
+  "category": "webcam",
+  "price": 184.99,
+  "stock": 25
+ },
+ {
+  "sku": "KE-1176",
+  "name": "Keyboard model 176",
+  "category": "keyboard",
+  "price": 41.99,
+  "stock": 38
+ },
+ {
+  "sku": "MO-1177",
+  "name": "Mouse model 177",
+  "category": "mouse",
+  "price": 78.99,
+  "stock": 1
+ },
+ {
+  "sku": "MO-1178",
+  "name": "Monitor model 178",
+  "category": "monitor",
+  "price": 115.99,
+  "stock": 14
+ },
+ {
+  "sku": "CA-1179",
+  "name": "Cable model 179",
+  "category": "cable",
+  "price": 152.99,
+  "stock": 27
+ },
+ {
+  "sku": "DO-1180",
+  "name": "Dock model 180",
+  "category": "dock",
+  "price": 9.99,
+  "stock": 40
+ },
+ {
+  "sku": "ST-1181",
+  "name": "Stand model 181",
+  "category": "stand",
+  "price": 46.99,
+  "stock": 3
+ },
+ {
+  "sku": "HE-1182",
+  "name": "Headset model 182",
+  "category": "headset",
+  "price": 83.99,
+  "stock": 16
+ },
+ {
+  "sku": "WE-1183",
+  "name": "Webcam model 183",
+  "category": "webcam",
+  "price": 120.99,
+  "stock": 29
+ },
+ {
+  "sku": "KE-1184",
+  "name": "Keyboard model 184",
+  "category": "keyboard",
+  "price": 157.99,
+  "stock": 42
+ },
+ {
+  "sku": "MO-1185",
+  "name": "Mouse model 185",
+  "category": "mouse",
+  "price": 14.99,
+  "stock": 5
+ },
+ {
+  "sku": "MO-1186",
+  "name": "Monitor model 186",
+  "category": "monitor",
+  "price": 51.99,
+  "stock": 18
+ },
+ {
+  "sku": "CA-1187",
+  "name": "Cable model 187",
+  "category": "cable",
+  "price": 88.99,
+  "stock": 31
+ },
+ {
+  "sku": "DO-1188",
+  "name": "Dock model 188",
+  "category": "dock",
+  "price": 125.99,
+  "stock": 44
+ },
+ {
+  "sku": "ST-1189",
+  "name": "Stand model 189",
+  "category": "stand",
+  "price": 162.99,
+  "stock": 7
+ },
+ {
+  "sku": "HE-1190",
+  "name": "Headset model 190",
+  "category": "headset",
+  "price": 19.99,
+  "stock": 20
+ },
+ {
+  "sku": "WE-1191",
+  "name": "Webcam model 191",
+  "category": "webcam",
+  "price": 56.99,
+  "stock": 33
+ },
+ {
+  "sku": "KE-1192",
+  "name": "Keyboard model 192",
+  "category": "keyboard",
+  "price": 93.99,
+  "stock": 46
+ },
+ {
+  "sku": "MO-1193",
+  "name": "Mouse model 193",
+  "category": "mouse",
+  "price": 130.99,
+  "stock": 9
+ },
+ {
+  "sku": "MO-1194",
+  "name": "Monitor model 194",
+  "category": "monitor",
+  "price": 167.99,
+  "stock": 22
+ },
+ {
+  "sku": "CA-1195",
+  "name": "Cable model 195",
+  "category": "cable",
+  "price": 24.99,
+  "stock": 35
+ },
+ {
+  "sku": "DO-1196",
+  "name": "Dock model 196",
+  "category": "dock",
+  "price": 61.99,
+  "stock": 48
+ },
+ {
+  "sku": "ST-1197",
+  "name": "Stand model 197",
+  "category": "stand",
+  "price": 98.99,
+  "stock": 11
+ },
+ {
+  "sku": "HE-1198",
+  "name": "Headset model 198",
+  "category": "headset",
+  "price": 135.99,
+  "stock": 24
+ },
+ {
+  "sku": "KEEN-199",
+  "name": "Context budget calibration dock",
+  "category": "webcam",
+  "price": 199.99,
+  "stock": 3
+ },
+ {
+  "sku": "KE-1200",
+  "name": "Keyboard model 200",
+  "category": "keyboard",
+  "price": 29.99,
+  "stock": 0
+ },
+ {
+  "sku": "MO-1201",
+  "name": "Mouse model 201",
+  "category": "mouse",
+  "price": 66.99,
+  "stock": 13
+ },
+ {
+  "sku": "MO-1202",
+  "name": "Monitor model 202",
+  "category": "monitor",
+  "price": 103.99,
+  "stock": 26
+ },
+ {
+  "sku": "CA-1203",
+  "name": "Cable model 203",
+  "category": "cable",
+  "price": 140.99,
+  "stock": 39
+ },
+ {
+  "sku": "DO-1204",
+  "name": "Dock model 204",
+  "category": "dock",
+  "price": 177.99,
+  "stock": 2
+ },
+ {
+  "sku": "ST-1205",
+  "name": "Stand model 205",
+  "category": "stand",
+  "price": 34.99,
+  "stock": 15
+ },
+ {
+  "sku": "HE-1206",
+  "name": "Headset model 206",
+  "category": "headset",
+  "price": 71.99,
+  "stock": 28
+ },
+ {
+  "sku": "WE-1207",
+  "name": "Webcam model 207",
+  "category": "webcam",
+  "price": 108.99,
+  "stock": 41
+ },
+ {
+  "sku": "KE-1208",
+  "name": "Keyboard model 208",
+  "category": "keyboard",
+  "price": 145.99,
+  "stock": 4
+ },
+ {
+  "sku": "MO-1209",
+  "name": "Mouse model 209",
+  "category": "mouse",
+  "price": 182.99,
+  "stock": 17
+ },
+ {
+  "sku": "MO-1210",
+  "name": "Monitor model 210",
+  "category": "monitor",
+  "price": 39.99,
+  "stock": 30
+ },
+ {
+  "sku": "CA-1211",
+  "name": "Cable model 211",
+  "category": "cable",
+  "price": 76.99,
+  "stock": 43
+ },
+ {
+  "sku": "DO-1212",
+  "name": "Dock model 212",
+  "category": "dock",
+  "price": 113.99,
+  "stock": 6
+ },
+ {
+  "sku": "ST-1213",
+  "name": "Stand model 213",
+  "category": "stand",
+  "price": 150.99,
+  "stock": 19
+ },
+ {
+  "sku": "HE-1214",
+  "name": "Headset model 214",
+  "category": "headset",
+  "price": 187.99,
+  "stock": 32
+ },
+ {
+  "sku": "WE-1215",
+  "name": "Webcam model 215",
+  "category": "webcam",
+  "price": 44.99,
+  "stock": 45
+ },
+ {
+  "sku": "KE-1216",
+  "name": "Keyboard model 216",
+  "category": "keyboard",
+  "price": 81.99,
+  "stock": 8
+ },
+ {
+  "sku": "MO-1217",
+  "name": "Mouse model 217",
+  "category": "mouse",
+  "price": 118.99,
+  "stock": 21
+ },
+ {
+  "sku": "MO-1218",
+  "name": "Monitor model 218",
+  "category": "monitor",
+  "price": 155.99,
+  "stock": 34
+ },
+ {
+  "sku": "CA-1219",
+  "name": "Cable model 219",
+  "category": "cable",
+  "price": 12.99,
+  "stock": 47
+ },
+ {
+  "sku": "DO-1220",
+  "name": "Dock model 220",
+  "category": "dock",
+  "price": 49.99,
+  "stock": 10
+ },
+ {
+  "sku": "ST-1221",
+  "name": "Stand model 221",
+  "category": "stand",
+  "price": 86.99,
+  "stock": 23
+ },
+ {
+  "sku": "HE-1222",
+  "name": "Headset model 222",
+  "category": "headset",
+  "price": 123.99,
+  "stock": 36
+ },
+ {
+  "sku": "WE-1223",
+  "name": "Webcam model 223",
+  "category": "webcam",
+  "price": 160.99,
+  "stock": 49
+ },
+ {
+  "sku": "KE-1224",
+  "name": "Keyboard model 224",
+  "category": "keyboard",
+  "price": 17.99,
+  "stock": 12
+ },
+ {
+  "sku": "MO-1225",
+  "name": "Mouse model 225",
+  "category": "mouse",
+  "price": 54.99,
+  "stock": 25
+ },
+ {
+  "sku": "MO-1226",
+  "name": "Monitor model 226",
+  "category": "monitor",
+  "price": 91.99,
+  "stock": 38
+ },
+ {
+  "sku": "CA-1227",
+  "name": "Cable model 227",
+  "category": "cable",
+  "price": 128.99,
+  "stock": 1
+ },
+ {
+  "sku": "DO-1228",
+  "name": "Dock model 228",
+  "category": "dock",
+  "price": 165.99,
+  "stock": 14
+ },
+ {
+  "sku": "ST-1229",
+  "name": "Stand model 229",
+  "category": "stand",
+  "price": 22.99,
+  "stock": 27
+ },
+ {
+  "sku": "HE-1230",
+  "name": "Headset model 230",
+  "category": "headset",
+  "price": 59.99,
+  "stock": 40
+ },
+ {
+  "sku": "WE-1231",
+  "name": "Webcam model 231",
+  "category": "webcam",
+  "price": 96.99,
+  "stock": 3
+ },
+ {
+  "sku": "KE-1232",
+  "name": "Keyboard model 232",
+  "category": "keyboard",
+  "price": 133.99,
+  "stock": 16
+ },
+ {
+  "sku": "MO-1233",
+  "name": "Mouse model 233",
+  "category": "mouse",
+  "price": 170.99,
+  "stock": 29
+ },
+ {
+  "sku": "MO-1234",
+  "name": "Monitor model 234",
+  "category": "monitor",
+  "price": 27.99,
+  "stock": 42
+ },
+ {
+  "sku": "CA-1235",
+  "name": "Cable model 235",
+  "category": "cable",
+  "price": 64.99,
+  "stock": 5
+ },
+ {
+  "sku": "DO-1236",
+  "name": "Dock model 236",
+  "category": "dock",
+  "price": 101.99,
+  "stock": 18
+ },
+ {
+  "sku": "ST-1237",
+  "name": "Stand model 237",
+  "category": "stand",
+  "price": 138.99,
+  "stock": 31
+ },
+ {
+  "sku": "HE-1238",
+  "name": "Headset model 238",
+  "category": "headset",
+  "price": 175.99,
+  "stock": 44
+ },
+ {
+  "sku": "WE-1239",
+  "name": "Webcam model 239",
+  "category": "webcam",
+  "price": 32.99,
+  "stock": 7
+ }
+]

@@ -1,0 +1,53 @@
+{
+  "_comment": "Copy to config.json. Isolation generates CLI flags and per-task configuration; command[0] selects each installed binary. Choose one shared provider/model/endpoint/thinking level. Fill in published prices and source before paid runs. Credentials are resolved separately and never recorded in reports.",
+  "reps": 3,
+  "model": {
+    "label": "REPLACE-ME e.g. DeepSeek V4 Pro via DeepSeek API",
+    "provider": "deepseek",
+    "model": "deepseek-v4-pro",
+    "provider_model": "deepseek/deepseek-v4-pro",
+    "prices_usd_per_1m": {
+      "input": 0.0,
+      "output": 0.0,
+      "cache_read": 0.0,
+      "cache_write": 0.0
+    },
+    "prices_source": "REPLACE-ME: provider pricing page URL + date checked",
+    "reasoning_billed_as_output": true,
+    "thinking_effort": "low",
+    "api_base_url": "https://api.deepseek.com/v1/"
+  },
+  "tools": {
+    "keen": {
+      "version_command": [
+        "keen",
+        "--version"
+      ],
+      "command": [
+        "keen"
+      ]
+    },
+    "opencode": {
+      "version_command": [
+        "opencode",
+        "--version"
+      ],
+      "command": [
+        "opencode"
+      ]
+    },
+    "pi": {
+      "version_command": [
+        "pi",
+        "--version"
+      ],
+      "command": [
+        "pi"
+      ]
+    }
+  },
+  "auth": {
+    "source": "env",
+    "variable": "BENCH_API_KEY"
+  }
+}
