@@ -56,19 +56,16 @@ func replayForCall(replay *core.ToolStepReplay, index int) *core.ToolStepReplay 
 
 func executeTool(ctx context.Context, registry *tools.Registry, name, callID string, replay *core.ToolStepReplay, input map[string]any, eventCh chan<- core.StreamEvent) toolExecution {
 	start := time.Now()
-	rawOutput, llmOutput, err, started := executeValidatedTool(ctx, registry, name, input, eventCh)
+	rawOutput, llmOutput, err := executeValidatedTool(ctx, registry, name, input, eventCh)
 	duration := time.Since(start)
 	toolCall := &core.ToolCall{ID: callID, Replay: replay, Name: name, Input: input, Output: rawOutput, Duration: duration}
 	if err != nil {
 		toolCall.Error = err.Error()
 		slog.Debug("Tool response", "tool", name, "error", err.Error(), "duration", duration)
-		if started {
-			sendStreamEvent(ctx, eventCh, core.StreamEvent{Type: core.StreamEventTypeToolEnd, ToolCall: toolCall})
-		}
 	} else {
 		slog.Debug("Tool response", "tool", name, "duration", duration)
-		sendStreamEvent(ctx, eventCh, core.StreamEvent{Type: core.StreamEventTypeToolEnd, ToolCall: toolCall})
 	}
+	sendStreamEvent(ctx, eventCh, core.StreamEvent{Type: core.StreamEventTypeToolEnd, ToolCall: toolCall})
 	return toolExecution{
 		RawOutput: rawOutput,
 		LLMOutput: llmOutput,
@@ -135,16 +132,16 @@ func executeValidatedTool(
 	name string,
 	input map[string]any,
 	eventCh chan<- core.StreamEvent,
-) (rawOutput, llmOutput any, err error, started bool) {
+) (rawOutput, llmOutput any, err error) {
 	if registry == nil {
-		return nil, nil, fmt.Errorf("tool registry not available"), false
+		return nil, nil, fmt.Errorf("tool registry not available")
 	}
 	tool, exists := registry.Get(name)
 	if !exists {
-		return nil, nil, fmt.Errorf("tool %q not found", name), false
+		return nil, nil, fmt.Errorf("tool %q not found", name)
 	}
 	if err := tools.ValidateInput(ctx, tool, input); err != nil {
-		return nil, nil, err, false
+		return nil, nil, err
 	}
 	if !sendStreamEvent(ctx, eventCh, core.StreamEvent{
 		Type: core.StreamEventTypeToolStart,
@@ -153,11 +150,11 @@ func executeValidatedTool(
 			Input: input,
 		},
 	}) {
-		return nil, nil, ctx.Err(), false
+		return nil, nil, ctx.Err()
 	}
 	rawOutput, err = tool.Execute(ctx, input)
 	if err != nil {
-		return rawOutput, rawOutput, err, true
+		return rawOutput, rawOutput, err
 	}
-	return rawOutput, compress.ForLLM(name, rawOutput), nil, true
+	return rawOutput, compress.ForLLM(name, rawOutput), nil
 }
