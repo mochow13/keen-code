@@ -41,13 +41,10 @@ func TestExecuteValidatedTool_HidesInvalidCalls(t *testing.T) {
 	}
 	events := make(chan core.StreamEvent, 1)
 
-	_, _, err, started := executeValidatedTool(context.Background(), registry, tool.Name(), map[string]any{}, events)
+	_, _, err := executeValidatedTool(context.Background(), registry, tool.Name(), map[string]any{}, events)
 
 	if err == nil {
 		t.Fatal("expected validation error")
-	}
-	if started {
-		t.Fatal("invalid tool call should not start")
 	}
 	if tool.executed {
 		t.Fatal("invalid tool call should not execute")
@@ -66,12 +63,12 @@ func TestExecuteValidatedTool_EmitsStartAfterValidation(t *testing.T) {
 	events := make(chan core.StreamEvent, 1)
 	input := map[string]any{"value": "ok"}
 
-	_, output, err, started := executeValidatedTool(context.Background(), registry, tool.Name(), input, events)
+	_, output, err := executeValidatedTool(context.Background(), registry, tool.Name(), input, events)
 
 	if err != nil {
 		t.Fatalf("execute tool: %v", err)
 	}
-	if !started || !tool.executed {
+	if !tool.executed {
 		t.Fatal("valid tool call should start and execute")
 	}
 	if output == nil {
@@ -90,9 +87,9 @@ func TestExecuteValidatedTool_SendsReadFileAsPlainText(t *testing.T) {
 		t.Fatalf("register tool: %v", err)
 	}
 
-	_, output, err, started := executeValidatedTool(context.Background(), registry, tool.Name(), map[string]any{}, make(chan core.StreamEvent, 1))
-	if err != nil || !started {
-		t.Fatalf("execute tool: err = %v, started = %v", err, started)
+	_, output, err := executeValidatedTool(context.Background(), registry, tool.Name(), map[string]any{}, make(chan core.StreamEvent, 1))
+	if err != nil {
+		t.Fatalf("execute tool: %v", err)
 	}
 	if output != "1|content" {
 		t.Fatalf("LLM result = %#v, want plain file text", output)
@@ -268,5 +265,38 @@ func TestExecuteTool_CompletedEventRetainsBashInput(t *testing.T) {
 	}
 	if end.ToolCall == nil || end.ToolCall.Input["command"] != input["command"] {
 		t.Fatalf("completed tool input: %#v", end.ToolCall)
+	}
+}
+
+func TestExecuteTool_PreExecutionFailuresEmitEnd(t *testing.T) {
+	tool := &validatingExecutionTool{}
+	registry := tools.NewRegistry()
+	if err := registry.Register(tool); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name     string
+		registry *tools.Registry
+		toolName string
+	}{
+		{"missing registry", nil, "validating"},
+		{"unknown tool", registry, "unknown"},
+		{"invalid input", registry, "validating"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			events := make(chan core.StreamEvent, 2)
+			replay := toolStepReplay("test", []string{"call-1"}, map[string]any{"message": "original"})
+			result := executeTool(context.Background(), tt.registry, tt.toolName, "call-1", replay, map[string]any{}, events)
+			if result.Err == nil || tool.executed {
+				t.Fatalf("error = %v, executed = %v", result.Err, tool.executed)
+			}
+			if len(events) != 1 {
+				t.Fatalf("got %d events, want one end and no start", len(events))
+			}
+			event := <-events
+			if event.Type != core.StreamEventTypeToolEnd || event.ToolCall == nil || event.ToolCall.ID != "call-1" || event.ToolCall.Replay != replay || event.ToolCall.Error != result.Err.Error() {
+				t.Fatalf("unexpected event: %#v", event)
+			}
+		})
 	}
 }
